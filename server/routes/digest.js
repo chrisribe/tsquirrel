@@ -5,12 +5,6 @@ const router = express.Router();
 
 const SITE = 'https://tsquirrel.com';
 
-function xmlEscape(value = '') {
-  return String(value)
-    .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;').replace(/'/g, '&apos;');
-}
-
 function dateParts(date) {
   const d = new Date(`${date}T12:00:00Z`);
   const fmt = opts => d.toLocaleDateString('en-US', { timeZone: 'UTC', ...opts });
@@ -56,41 +50,6 @@ function notFound(res) {
     pageData: {},
   });
 }
-
-router.get('/whats-changed/rss.xml', async (req, res, next) => {
-  try {
-    const digests = await req.app.get('digestService').listPublished({ limit: 14 });
-    const items = digests.map((d) => {
-      const url = `${SITE}/whats-changed/${d.digest_date}`;
-      const body = (d.items || []).map(it => `<p><b>${xmlEscape(it.headline)}</b> — ${xmlEscape(it.changed)}</p>`).join('');
-      return [
-        '  <item>',
-        `    <title>${xmlEscape(`What changed — ${dateParts(d.digest_date).long}`)}</title>`,
-        `    <link>${url}</link>`,
-        `    <guid isPermaLink="true">${url}</guid>`,
-        `    <pubDate>${new Date(d.published_at || `${d.digest_date}T12:00:00Z`).toUTCString()}</pubDate>`,
-        `    <description>${xmlEscape(body)}</description>`,
-        '  </item>',
-      ].join('\n');
-    });
-    const xml = [
-      '<?xml version="1.0" encoding="UTF-8"?>',
-      '<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom">',
-      '<channel>',
-      '  <title>TSquirrel — What changed</title>',
-      `  <link>${SITE}/whats-changed</link>`,
-      `  <atom:link href="${SITE}/whats-changed/rss.xml" rel="self" type="application/rss+xml"/>`,
-      '  <description>Daily: the stories that actually moved in the last 24 hours.</description>',
-      '  <language>en</language>',
-      ...items,
-      '</channel>',
-      '</rss>',
-    ].join('\n');
-    res.set('Content-Type', 'application/rss+xml; charset=utf-8');
-    res.set('Cache-Control', 'public, max-age=300');
-    return res.send(xml);
-  } catch (error) { return next(error); }
-});
 
 router.get('/whats-changed', async (req, res, next) => {
   try {

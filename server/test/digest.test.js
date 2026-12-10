@@ -202,7 +202,7 @@ async function get(server, p) {
   });
 }
 
-test('public digest routes: latest redirect, published-only, prev/next, rss', async (t) => {
+test('public digest routes: latest redirect, published-only, prev/next', async (t) => {
   const server = await startApp(memoryDao(seed));
   t.after(() => server.close());
 
@@ -227,10 +227,6 @@ test('public digest routes: latest redirect, published-only, prev/next, rss', as
   assert.equal((await get(server, '/whats-changed/2026-12-09')).status, 404); // draft
   assert.equal((await get(server, '/whats-changed/not-a-date')).status, 404);
 
-  const rss = await get(server, '/whats-changed/rss.xml');
-  assert.equal(rss.status, 200);
-  assert.match(rss.headers['content-type'], /rss\+xml/);
-  assert.equal((rss.body.match(/<item>/g) || []).length, 2);
 });
 
 test('/whats-changed 404s when nothing is published', async (t) => {

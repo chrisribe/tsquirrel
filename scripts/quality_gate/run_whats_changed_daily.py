@@ -188,13 +188,18 @@ def select_candidates(tsq: str, now: datetime, limit: int = TOP_N) -> List[Dict[
                if str(s.get("category") or "").strip().lower() not in EXCLUDED_CATEGORIES]
     stories.sort(key=lambda s: int(s.get("heat_score") or 0), reverse=True)
     picked = []
+    seen_cats = set()
     for s in stories[: limit * 5]:
+        cat = str(s.get("category") or "").strip().lower()
+        if cat in seen_cats:  # one story per category keeps the day varied
+            continue
         ctx = fetch_context(tsq, int(s["id"]))
         sources = ctx.get("sources") or []
         new_sources = [a for a in sources if (parse_ts(a.get("fetched_at") or a.get("published_at")) or since) > since]
         # Real change signal: >=2 sources overall and at least one new article in the window.
         if len(sources) < 2 or not new_sources:
             continue
+        seen_cats.add(cat)
         picked.append({"story": s, "ctx": ctx, "new_sources": new_sources})
         if len(picked) >= limit:
             break

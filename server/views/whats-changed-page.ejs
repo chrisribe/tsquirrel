@@ -14,7 +14,7 @@
 
   <h1>What changed</h1>
   <p class="wc-dek"><%= items.length %> <%= items.length === 1 ? 'story' : 'stories' %> that moved since yesterday. Only the new part, why it matters, and — when they do — where the sources disagree.</p>
-  <p class="wc-meta"><%= Math.max(1, Math.round(items.length * 0.6)) %> min read · built from <%= sourceTotal %> news sources · <a href="/whats-changed/rss.xml">RSS</a></p>
+  <p class="wc-meta"><%= Math.max(1, Math.round(items.length * 0.6)) %> min read · built from <%= sourceTotal %> news sources</p>
 
   <% items.forEach((it, i) => { %>
   <section class="wc-it">

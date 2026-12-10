@@ -2,7 +2,7 @@
 
 A daily page listing ~5 published stories that actually moved in the last 24 hours.
 
-- Public: `/whats-changed` (302 to latest published day), `/whats-changed/YYYY-MM-DD` (published only, else 404), `/whats-changed/rss.xml` (last 14 published days).
+- Public: `/whats-changed` (302 to latest published day), `/whats-changed/YYYY-MM-DD` (published only, else 404).
 - Published digest days are listed in `/sitemap.xml`. The homepage shows a "Today: What changed →" link when a digest is published.
 - Storage: `daily_digests` table (migration 27): `digest_date` (unique), `status` (`draft`|`published`), `items` JSONB, `coming_up` JSONB, timestamps.
 
