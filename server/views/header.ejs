@@ -9,6 +9,14 @@
     </a>
 
     <div class="site-nav-right">
+      <a href="/whats-changed" class="nav-wc <%= String(currentPath || '').startsWith('/whats-changed') ? 'active' : '' %>" data-ga-event="whats_changed_click" data-ga-location="header">⚡ What changed</a>
+      <details class="nav-search">
+        <summary aria-label="Search stories">🔍</summary>
+        <form method="get" action="/" role="search" aria-label="Search stories">
+          <input type="search" name="q" placeholder="Search stories" aria-label="Search stories">
+          <button type="submit">Go</button>
+        </form>
+      </details>
       <span class="nav-count">🥜 <%= nutsToday %> nut<%= nutsToday === 1 ? '' : 's' %> stashed today</span>
       <% if (user && user.role === 'admin') { %>
         <a href="/admin" class="secondary header-admin">Admin</a>
@@ -27,6 +35,7 @@
       <a href="/" class="mobile-link <%= currentPath === '/' && !currentCategory ? 'active' : '' %>">🔥 Trending</a>
       <a href="/?category=AI" class="mobile-link <%= currentPath === '/' && currentCategory === 'AI' ? 'active' : '' %>">🤖 AI</a>
       <a href="/?category=Technology" class="mobile-link <%= currentPath === '/' && currentCategory === 'Technology' ? 'active' : '' %>">💻 Tech</a>
+      <a href="/whats-changed" class="mobile-link <%= String(currentPath || '').startsWith('/whats-changed') ? 'active' : '' %>">⚡ What changed</a>
       <a href="/about" class="mobile-link <%= currentPath === '/about' ? 'active' : '' %>">ℹ️ About</a>
       <% if (user && user.role === 'admin') { %>
         <a href="/admin" class="mobile-link <%= currentPath === '/admin' ? 'active' : '' %>">Admin</a>
