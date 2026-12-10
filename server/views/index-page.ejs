@@ -6,6 +6,9 @@
 
 <!-- Squirrel intro -->
 <p class="chatter">The internet is a big forest. <strong>We sniff out the good stuff</strong> so you don't have to dig.</p>
+<% if (pageData.latestDigest) { %>
+<p class="whats-changed-link"><a href="/whats-changed/<%= pageData.latestDigest.digest_date %>" data-ga-event="whats_changed_click" data-ga-location="home_top">Today: What changed →</a></p>
+<% } %>
 
 <form class="search-form" method="get" action="/" role="search" aria-label="Search stories">
   <input type="search" name="q" value="<%= activeQuery || '' %>" placeholder="Search stories (title, summary, tags)" aria-label="Search stories">

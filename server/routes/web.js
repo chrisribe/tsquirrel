@@ -270,6 +270,7 @@ router.get('/sitemap.xml', async (req, res) => {
     ORDER BY published_at DESC NULLS LAST, updated_at DESC
   `);
   const indexableRows = rows.filter((r) => isStoryIndexable(r, { hasPublishedBrief: r.has_brief }));
+  const digestRows = await req.app.get('digestService').listPublishedDates().catch(() => []);
 
   const urls = [
     ...staticPaths.map(path => ({
@@ -283,6 +284,12 @@ router.get('/sitemap.xml', async (req, res) => {
       lastmod: null,
       changefreq: 'daily',
       priority: '0.7',
+    })),
+    ...digestRows.map(r => ({
+      loc: `${baseUrl}/whats-changed/${r.digest_date}`,
+      lastmod: r.updated_at ? new Date(r.updated_at).toISOString() : null,
+      changefreq: 'weekly',
+      priority: '0.6',
     })),
     ...indexableRows.map(r => ({
       loc: `${baseUrl}/story/${encodeURIComponent(r.slug)}`,
@@ -373,9 +380,10 @@ router.get('/', async (req, res) => {
   const tag = req.query.tag || null;
   const q = String(req.query.q || '').trim() || null;
   const brief = ['1', 'true', 'yes', 'on'].includes(String(req.query.brief || '').toLowerCase());
-  const [stories, categories] = await Promise.all([
+  const [stories, categories, latestDigest] = await Promise.all([
     dao.getTopStories({ limit: 30, category, tag, q, brief }),
     dao.getCategories(),
+    req.app.get('digestService').getLatestPublished().catch(() => null),
   ]);
 
   const isFilteredFeed = Boolean(category || tag || q || brief);
@@ -392,7 +400,7 @@ router.get('/', async (req, res) => {
     heroImageUrl,
     noIndex: isFilteredFeed,
     noFollow: false,
-    pageData: { stories, categories, activeCategory: category, activeTag: tag, activeQuery: q, activeBrief: brief },
+    pageData: { stories, categories, activeCategory: category, activeTag: tag, activeQuery: q, activeBrief: brief, latestDigest: isFilteredFeed ? null : latestDigest },
   });
 });
 

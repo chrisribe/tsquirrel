@@ -1,0 +1,90 @@
+<%
+  const { digest, dateLabel, prev, next } = pageData;
+  const items = digest.items || [];
+  const comingUp = digest.coming_up || [];
+  const sourceTotal = items.reduce((n, it) => n + (Number(it.source_count) || 0), 0);
+  const fmtShort = d => new Date(d + 'T12:00:00Z').toLocaleDateString('en-US', { timeZone: 'UTC', weekday: 'short', month: 'short', day: 'numeric' });
+%>
+<article class="wc">
+  <nav class="wc-nav" aria-label="Digest days">
+    <% if (prev) { %><a href="/whats-changed/<%= prev.date %>" rel="prev">← <%= prev.label %></a><% } else { %><span class="wc-off">←</span><% } %>
+    <span class="wc-sep">|</span>
+    <b><%= dateLabel %></b>
+    <span class="wc-sep">|</span>
+    <% if (next) { %><a href="/whats-changed/<%= next.date %>" rel="next"><%= next.label %> →</a><% } else { %><span class="wc-off">→</span><% } %>
+  </nav>
+
+  <h1>What changed</h1>
+  <p class="wc-dek"><%= items.length %> <%= items.length === 1 ? 'story' : 'stories' %> that moved since yesterday. Only the new part, why it matters, and — when they do — where the sources disagree.</p>
+  <p class="wc-meta"><%= Math.max(1, Math.round(items.length * 0.6)) %> min read · built from <%= sourceTotal %> news sources · <a href="/whats-changed/rss.xml">RSS</a></p>
+
+  <% items.forEach((it, i) => { %>
+  <section class="wc-it">
+    <div class="wc-n"><%= String(i + 1).padStart(2, '0') %></div>
+    <div>
+      <p class="wc-cat"><%= it.category %> · <%= it.source_count %> <%= it.source_count === 1 ? 'source' : 'sources' %></p>
+      <h2><a href="/story/<%= it.story_slug %>"><%= it.headline %></a></h2>
+      <p class="wc-ch"><span class="wc-k">New</span><%= it.changed %></p>
+      <p class="wc-mt"><span class="wc-k">Why it matters</span><%= it.why_it_matters %></p>
+      <% if (it.disagreement && Array.isArray(it.disagreement.views) && it.disagreement.views.length >= 2) { %>
+      <div class="wc-dis">
+        <p class="wc-k">Where they differ</p>
+        <p class="wc-pt"><%= it.disagreement.point %></p>
+        <ul>
+          <% it.disagreement.views.slice(0, 2).forEach(v => { %>
+          <li><b><%= v.source %></b><span><%= v.view %></span></li>
+          <% }) %>
+        </ul>
+      </div>
+      <% } %>
+      <% if (it.has_deep_dive) { %>
+      <p class="wc-dd"><a href="/story/<%= it.story_slug %>#dig-deeper">🔎 Read the Deep Dive →</a></p>
+      <% } %>
+    </div>
+  </section>
+  <% }) %>
+
+  <% if (comingUp.length) { %>
+  <section class="wc-ahead">
+    <h3>Coming up</h3>
+    <ul>
+      <% comingUp.forEach(c => { %>
+      <li><time datetime="<%= c.date %>"><%= fmtShort(c.date) %></time><span><% if (c.story_slug) { %><a href="/story/<%= c.story_slug %>"><%= c.text %></a><% } else { %><%= c.text %><% } %></span></li>
+      <% }) %>
+    </ul>
+  </section>
+  <% } %>
+</article>
+
+<style>
+  .wc{--wc-ink:var(--pico-color,#16181d);--wc-mute:var(--pico-muted-color,#5d6470);--wc-line:var(--pico-muted-border-color,#e4e1da);--wc-acc:#c2410c;--wc-soft:#fff4ec;
+    max-width:760px;margin:0 auto;padding:12px 0 48px;font:17px/1.55 Georgia,"Iowan Old Style",serif}
+  .wc a{color:inherit}
+  .wc-nav{display:flex;gap:10px;justify-content:center;align-items:center;font:600 14px/1 system-ui,sans-serif;color:var(--wc-mute);padding:8px 0}
+  .wc-nav a{text-decoration:none;padding:6px 4px}.wc-nav b{color:var(--wc-ink)}.wc-off{opacity:.35}
+  .wc h1{font-size:clamp(32px,8vw,52px);line-height:1.02;margin:18px 0 8px;letter-spacing:-.02em}
+  .wc-dek{font:16px/1.5 system-ui,sans-serif;color:var(--wc-mute);margin:0 0 6px;max-width:56ch}
+  .wc-meta{font:13px system-ui,sans-serif;color:var(--wc-mute);border-bottom:2px solid var(--wc-ink);padding-bottom:14px;margin-bottom:8px}
+  .wc-it{display:grid;grid-template-columns:1fr;gap:4px;padding:22px 0;border-bottom:1px solid var(--wc-line)}
+  .wc-n{font:700 15px system-ui,sans-serif;color:var(--wc-mute)}
+  .wc-cat{font:600 12px system-ui,sans-serif;text-transform:uppercase;letter-spacing:.06em;color:var(--wc-mute);margin:0 0 6px}
+  .wc h2{font-size:21px;line-height:1.2;margin:0 0 12px}.wc h2 a{text-decoration:none}.wc h2 a:hover{text-decoration:underline}
+  .wc-k{display:block;font:700 11px system-ui,sans-serif;text-transform:uppercase;letter-spacing:.08em;color:var(--wc-acc);margin-bottom:2px}
+  .wc-ch,.wc-mt{margin:0 0 12px}
+  .wc-dis{background:var(--wc-soft);border-left:3px solid var(--wc-acc);padding:12px 14px;margin:4px 0 12px;font:15px/1.45 system-ui,sans-serif;color:#16181d}
+  .wc-dis .wc-k{margin:0}.wc-pt{margin:4px 0 8px;font-weight:600}
+  .wc-dis ul{list-style:none;margin:0;padding:0;display:grid;gap:8px}.wc-dis li{display:grid;gap:1px;list-style:none}
+  .wc-dis li b{font-size:12px;color:#5d6470}.wc-dis li span{font:italic 16px Georgia,serif}
+  .wc-dd{margin:0;font:600 14px system-ui,sans-serif}.wc-dd a{color:var(--wc-acc)}
+  .wc-ahead{margin-top:30px;border-top:2px solid var(--wc-ink);padding:16px 0;font-family:system-ui,sans-serif}
+  .wc-ahead h3{margin:0 0 10px;font-size:13px;text-transform:uppercase;letter-spacing:.08em}
+  .wc-ahead ul{list-style:none;margin:0;padding:0}
+  .wc-ahead li{display:grid;grid-template-columns:1fr;gap:0;padding:8px 0;border-top:1px solid var(--wc-line);list-style:none;font-size:15px}
+  .wc-ahead time{font-weight:700}
+  @media(min-width:600px){
+    .wc-it{grid-template-columns:48px 1fr;gap:8px;padding:26px 0}.wc-n{padding-top:4px}
+    .wc h2{font-size:24px}
+    .wc-nav{justify-content:flex-end}
+    .wc-ahead li{grid-template-columns:110px 1fr;gap:10px}
+  }
+</style>

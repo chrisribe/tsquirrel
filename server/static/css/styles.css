@@ -167,6 +167,9 @@ main.container, footer.container { max-width: 980px; }
 /* Squirrel intro */
 .chatter { font-size: .85rem; color: var(--muted); font-style: italic; margin: .25rem 0 .75rem; }
 .chatter strong { color: var(--brand); font-style: normal; }
+.whats-changed-link { margin: 0 0 .75rem; font-size: .9rem; font-weight: 600; }
+.whats-changed-link a { color: #c2410c; text-decoration: none; }
+.whats-changed-link a:hover { text-decoration: underline; }
 
 /* Search */
 .search-form {
