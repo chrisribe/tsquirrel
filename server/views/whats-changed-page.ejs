@@ -7,11 +7,9 @@
 %>
 <article class="wc">
   <nav class="wc-nav" aria-label="Digest days">
-    <% if (prev) { %><a href="/whats-changed/<%= prev.date %>" rel="prev">← <%= prev.label %></a><% } else { %><span class="wc-off">←</span><% } %>
-    <span class="wc-sep">|</span>
+    <% if (prev) { %><a href="/whats-changed/<%= prev.date %>" rel="prev">← <%= prev.label %></a><span class="wc-sep">|</span><% } %>
     <b><%= dateLabel %></b>
-    <span class="wc-sep">|</span>
-    <% if (next) { %><a href="/whats-changed/<%= next.date %>" rel="next"><%= next.label %> →</a><% } else { %><span class="wc-off">→</span><% } %>
+    <% if (next) { %><span class="wc-sep">|</span><a href="/whats-changed/<%= next.date %>" rel="next"><%= next.label %> →</a><% } %>
   </nav>
 
   <h1>What changed</h1>
@@ -58,13 +56,14 @@
 
 <style>
   .wc{--wc-ink:var(--pico-color,#16181d);--wc-mute:var(--pico-muted-color,#5d6470);--wc-line:var(--pico-muted-border-color,#e4e1da);--wc-acc:#c2410c;--wc-soft:#fff4ec;
-    max-width:760px;margin:0 auto;padding:12px 0 48px;font:17px/1.55 Georgia,"Iowan Old Style",serif}
+    max-width:760px;margin:0 auto;padding:12px 16px 32px;font:17px/1.55 Georgia,"Iowan Old Style",serif}
   .wc a{color:inherit}
   .wc-nav{display:flex;gap:10px;justify-content:center;align-items:center;font:600 14px/1 system-ui,sans-serif;color:var(--wc-mute);padding:8px 0}
-  .wc-nav a{text-decoration:none;padding:6px 4px}.wc-nav b{color:var(--wc-ink)}.wc-off{opacity:.35}
+  .wc-nav a{text-decoration:none;padding:6px 4px}.wc-nav b{color:var(--wc-ink)}
   .wc h1{font-size:clamp(32px,8vw,52px);line-height:1.02;margin:18px 0 8px;letter-spacing:-.02em}
   .wc-dek{font:16px/1.5 system-ui,sans-serif;color:var(--wc-mute);margin:0 0 6px;max-width:56ch}
   .wc-meta{font:13px system-ui,sans-serif;color:var(--wc-mute);border-bottom:2px solid var(--wc-ink);padding-bottom:14px;margin-bottom:8px}
+  .wc-it:last-of-type{border-bottom:0}
   .wc-it{display:grid;grid-template-columns:1fr;gap:4px;padding:22px 0;border-bottom:1px solid var(--wc-line)}
   .wc-n{font:700 15px system-ui,sans-serif;color:var(--wc-mute)}
   .wc-cat{font:600 12px system-ui,sans-serif;text-transform:uppercase;letter-spacing:.06em;color:var(--wc-mute);margin:0 0 6px}
@@ -85,6 +84,7 @@
     .wc-it{grid-template-columns:48px 1fr;gap:8px;padding:26px 0}.wc-n{padding-top:4px}
     .wc h2{font-size:24px}
     .wc-nav{justify-content:flex-end}
+    .wc{padding:16px 32px 32px}
     .wc-ahead li{grid-template-columns:110px 1fr;gap:10px}
   }
 </style>
