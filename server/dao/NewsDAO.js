@@ -566,6 +566,21 @@ class NewsDAO {
           SELECT COUNT(*) * 10 FROM story_articles WHERE story_id = $1
         ) WHERE id = $1
       `, [storyId]);
+      // If the story image came from the removed source, fall back to a
+      // remaining source's image (or none) so it never shows the wrong event.
+      await client.query(`
+        UPDATE stories s SET image_url = (
+          SELECT NULLIF(a.image_url, '')
+          FROM story_articles sa
+          JOIN articles a ON a.id = sa.article_id
+          WHERE sa.story_id = s.id AND NULLIF(a.image_url, '') IS NOT NULL
+          ORDER BY a.published_at DESC NULLS LAST, a.id
+          LIMIT 1
+        ), updated_at = NOW()
+        WHERE s.id = $1
+          AND s.image_url IS NOT NULL
+          AND s.image_url = (SELECT image_url FROM articles WHERE id = $2)
+      `, [storyId, articleId]);
       await client.query('COMMIT');
     } catch (error) {
       await client.query('ROLLBACK');
