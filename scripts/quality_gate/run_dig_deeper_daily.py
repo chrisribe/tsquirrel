@@ -378,7 +378,11 @@ def call_openrouter(ork: str, ctx: Dict[str, Any], mode: str, feedback: str = ""
     return parsed, cost
 
 
+_YEAR_RE = re.compile(r"(19|20)\d\d")
+
+
 def normalize_brief(model_out: Dict[str, Any], valid_ids: List[int]) -> Dict[str, Any]:
+    all_src_txt = " ".join((model_out.get("_source_text") or {}).values()).replace(",", "")
     intro = str(model_out.get("introduction") or "").strip()
     facts_in = model_out.get("facts") or []
 
@@ -417,10 +421,13 @@ def normalize_brief(model_out: Dict[str, Any], valid_ids: List[int]) -> Dict[str
         if not heading or not text or not ids:
             continue
         # numeric grounding: every number in a news fact must appear in its cited sources' text
-        src_txt = " ".join((model_out.get("_source_text") or {}).get(i, "") for i in ids).replace(",", "")
+        # Ground against ALL story sources (a cited source's page fetch often returns nothing),
+        # and skip plain years, which the model adds from dates in context.
+        src_txt = all_src_txt
         nums = [n.replace(",", "") for n in re.findall(r"\d[\d,]*(?:\.\d+)?", text)]
-        if src_txt.strip() and any(n not in src_txt for n in nums if len(n) >= 2):
-            print(f"drop fact (ungrounded number): {heading}", file=sys.stderr)
+        missing = [n for n in nums if len(n) >= 2 and not _YEAR_RE.fullmatch(n) and n not in src_txt]
+        if src_txt.strip() and missing:
+            print(f"drop fact (ungrounded number {missing[:3]}): {heading}", file=sys.stderr)
             continue
         low = (heading + " " + text).lower()
         if any(k in low for k in ("placeholder", "pending", "not yet reported", "unanswered question", "remains unclear", "have not been disclosed")):
@@ -435,7 +442,9 @@ def normalize_brief(model_out: Dict[str, Any], valid_ids: List[int]) -> Dict[str
             }
         )
 
-    if not 3 <= len(facts) <= 5:
+    # Stories with 3 or fewer sources rarely support 3 distinct grounded facts.
+    min_facts = 2 if len(valid_id_set) <= 3 else 3
+    if not min_facts <= len(facts) <= 5:
         raise RuntimeError(f"brief facts invalid count={len(facts)}")
     words = len((intro + " " + " ".join(f["text"] for f in facts)).split())
     if words < 200:
