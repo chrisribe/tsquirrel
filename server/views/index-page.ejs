@@ -4,25 +4,8 @@
   const feedStories = featured ? stories.slice(1) : stories;
 %>
 
-<!-- Squirrel intro -->
-<p class="chatter">The internet is a big forest. <strong>We sniff out the good stuff</strong> so you don't have to dig.</p>
-<% if (pageData.latestDigest) { %>
-<p class="whats-changed-link"><a href="/whats-changed/<%= pageData.latestDigest.digest_date %>" data-ga-event="whats_changed_click" data-ga-location="home_top">Today: What changed →</a></p>
-<% } %>
-
-<form class="search-form" method="get" action="/" role="search" aria-label="Search stories">
-  <input type="search" name="q" value="<%= activeQuery || '' %>" placeholder="Search stories (title, summary, tags)" aria-label="Search stories">
-  <% if (activeCategory) { %><input type="hidden" name="category" value="<%= activeCategory %>"><% } %>
-  <% if (activeTag) { %><input type="hidden" name="tag" value="<%= activeTag %>"><% } %>
-  <% if (activeBrief) { %><input type="hidden" name="brief" value="1"><% } %>
-  <button type="submit" class="secondary">Search</button>
-  <% if (activeQuery) { %>
-    <a href="/" class="search-clear" data-ga-event="search_clear" data-ga-location="top_bar">Clear</a>
-  <% } %>
-</form>
-
 <% if (activeQuery) { %>
-  <p class="chatter">Showing results for <strong>"<%= activeQuery %>"</strong>.</p>
+  <p class="chatter">Showing results for <strong>"<%= activeQuery %>"</strong> — <a href="/" class="search-clear" data-ga-event="search_clear" data-ga-location="top_bar">clear</a></p>
 <% } %>
 
 <% if (activeTag) { %>
@@ -33,29 +16,41 @@
   <p class="chatter">Showing stories with <strong>Deep Dive</strong>.</p>
 <% } %>
 
-<!-- Category filter bar -->
+<!-- Category filter bar: one row + "More" (no horizontal scroll) -->
+<%
+  const footerCats = Array.isArray(locals.footerCategories) ? locals.footerCategories : [];
+  const indexableSlugs = new Set(footerCats.map((cat) => cat.slug));
+  const pills = [
+    { href: '/', label: '🥜 All', active: !activeCategory && !activeBrief, ga: 'all' },
+    { href: '/?category=hot' + (activeBrief ? '&brief=1' : ''), label: '🔥 Hot', active: activeCategory === 'hot', ga: 'hot' },
+    { href: (typeof activeBriefPath !== 'undefined' && activeBriefPath) ? activeBriefPath : '/?brief=1', label: '🔎 Deep Dive', active: !!activeBrief, ga: 'evidence_brief' },
+  ];
+  categories.forEach((c) => {
+    const slug = String(c.category || '').trim().toLowerCase().replace(/&/g, ' and ').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
+    pills.push({
+      href: indexableSlugs.has(slug) ? '/category/' + slug : '/?category=' + encodeURIComponent(c.category),
+      label: catLabel(c.category), active: activeCategory === c.category, ga: c.category,
+    });
+  });
+  const ROW_SM = 3, ROW_LG = 6;
+  const moreActivePill = pills.find((pl, i) => pl.active && i >= ROW_SM);
+  const moreActiveLg = pills.find((pl, i) => pl.active && i >= ROW_LG);
+%>
 <section class="category-bar">
   <div class="category-scroll">
-    <a href="/" class="category-pill <%= !activeCategory && !activeBrief ? 'active' : '' %>" data-ga-event="category_select" data-ga-category="all" data-ga-location="top_bar">🥜 All</a>
-    <a href="/?category=hot<%= activeBrief ? '&brief=1' : '' %>" class="category-pill <%= activeCategory === 'hot' ? 'active' : '' %>" data-ga-event="category_select" data-ga-category="hot" data-ga-location="top_bar">🔥 Hot</a>
-    <a href="<%= (typeof activeBriefPath !== 'undefined' && activeBriefPath) ? activeBriefPath : '/?brief=1' %>" class="category-pill <%= activeBrief ? 'active' : '' %>" data-ga-event="category_select" data-ga-category="evidence_brief" data-ga-location="top_bar">🔎 Deep Dive</a>
-    <% categories.forEach(c => { %>
-      <% const categorySlug = String(c.category || '')
-           .trim()
-           .toLowerCase()
-           .replace(/&/g, ' and ')
-           .replace(/[^a-z0-9]+/g, '-')
-           .replace(/^-+|-+$/g, ''); %>
-      <% const footerCategories = Array.isArray(locals.footerCategories) ? locals.footerCategories : []; %>
-      <% const indexableSlugs = new Set(footerCategories.map((cat) => cat.slug)); %>
-      <% const categoryHref = indexableSlugs.has(categorySlug)
-           ? '/category/' + categorySlug
-           : '/?category=' + encodeURIComponent(c.category); %>
-      <a href="<%= categoryHref %>"
-         class="category-pill <%= activeCategory === c.category ? 'active' : '' %>" data-ga-event="category_select" data-ga-category="<%= c.category %>" data-ga-location="top_bar">
-        <%= catLabel(c.category) %>
-      </a>
+    <% pills.forEach((pl, i) => { if (i >= ROW_LG) return; %>
+      <a href="<%= pl.href %>" class="category-pill <%= pl.active ? 'active' : '' %> <%= i >= ROW_SM ? 'pill-lg-only' : '' %>" data-ga-event="category_select" data-ga-category="<%= pl.ga %>" data-ga-location="top_bar"><%= pl.label %></a>
     <% }); %>
+    <% if (pills.length > ROW_SM) { %>
+      <details class="more-cats">
+        <summary class="category-pill <%= moreActiveLg ? 'active' : '' %> <%= moreActivePill ? 'active-sm' : '' %>"><span class="more-label-sm"><%= moreActivePill ? moreActivePill.label : 'More' %></span><span class="more-label-lg"><%= moreActiveLg ? moreActiveLg.label : 'More' %></span> ▾</summary>
+        <div class="more-pop">
+          <% pills.forEach((pl, i) => { if (i < ROW_SM) return; %>
+            <a href="<%= pl.href %>" class="category-pill <%= pl.active ? 'active' : '' %> <%= i < ROW_LG ? 'pill-sm-only' : '' %>" data-ga-event="category_select" data-ga-category="<%= pl.ga %>" data-ga-location="more_menu"><%= pl.label %></a>
+          <% }); %>
+        </div>
+      </details>
+    <% } %>
   </div>
 </section>
 
