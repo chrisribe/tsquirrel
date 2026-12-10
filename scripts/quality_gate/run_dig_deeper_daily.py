@@ -7,7 +7,6 @@ import urllib.request
 import urllib.parse
 import html
 import re
-import subprocess
 from datetime import datetime, timezone
 from typing import Any, Dict, List, Optional, Tuple
 
@@ -28,29 +27,10 @@ from common import (
     get_tokens,
 )
 
-SSH_KEY = "/home/cribe/.ssh_hertzner_setup/id_hetzner"
-SSH_HOST = "root@5.78.154.18"
-STACK_DIR = "/opt/stacks/tsquirrel"
 
 
 def now_utc() -> str:
     return datetime.now(timezone.utc).isoformat()
-
-
-def ssh_psql_tsv(sql: str) -> str:
-    cmd = [
-        "ssh",
-        "-i",
-        SSH_KEY,
-        SSH_HOST,
-        (
-            f"cd {STACK_DIR} && docker compose exec -T db "
-            "psql -U dockeruser -d appdb -At -F $'\\t' <<'SQL'\n"
-            f"{sql}\nSQL"
-        ),
-    ]
-    out = subprocess.check_output(cmd, text=True)
-    return out.strip()
 
 
 def select_vote_candidate(tsq_token: str, excluded_story_ids: set[int]) -> Optional[Dict[str, Any]]:
@@ -93,44 +73,58 @@ def select_vote_candidate(tsq_token: str, excluded_story_ids: set[int]) -> Optio
     }
 
 
-def select_editorial_candidate(excluded_story_ids: set[int]) -> Optional[Dict[str, Any]]:
-    exclude_sql = ""
-    if excluded_story_ids:
-        ids = ",".join(str(int(x)) for x in sorted(excluded_story_ids))
-        exclude_sql = f"\n  AND s.id NOT IN ({ids})"
+def _has_published_brief(tsq_token: str, story_id: int) -> bool:
+    status, payload = api_req("GET", f"{BASE}/api/v1/stories/{story_id}/brief", token=tsq_token, timeout=30)
+    brief = (payload or {}).get("brief") if status == 200 and isinstance(payload, dict) else None
+    return bool(brief) and brief.get("status") == "published"
 
-    sql = f"""
-SELECT s.id, s.slug, s.title, s.category, COALESCE(s.heat_score,0) AS heat, COUNT(sa.article_id) AS src_count
-FROM stories s
-JOIN story_articles sa ON sa.story_id = s.id
-WHERE s.status='published'
-  AND s.updated_at >= NOW() - INTERVAL '36 hours'
-  AND COALESCE(s.heat_score,0) >= 30
-  AND COALESCE(s.category,'') NOT IN ('Sports', 'Weather', 'Horoscope')
-  AND NOT EXISTS (
-    SELECT 1 FROM story_briefs sb
-    WHERE sb.story_id=s.id AND sb.status='published'
-  ){exclude_sql}
-GROUP BY s.id, s.slug, s.title, s.category, s.heat_score, s.updated_at
-HAVING COUNT(sa.article_id) >= 3
-ORDER BY COALESCE(s.heat_score,0) DESC, s.updated_at DESC
-LIMIT 1;
-""".strip()
-    out = ssh_psql_tsv(sql)
-    if not out:
-        return None
-    parts = out.split("\t")
-    if len(parts) < 6:
-        return None
-    return {
-        "mode": "editorial",
-        "story_id": int(parts[0]),
-        "slug": parts[1],
-        "title": parts[2],
-        "category": parts[3],
-        "heat_score": float(parts[4]),
-        "source_count": int(parts[5]),
-    }
+
+def select_editorial_candidate(tsq_token: str, excluded_story_ids: set[int]) -> Optional[Dict[str, Any]]:
+    """Hottest recent published story with >=3 sources and no published brief (REST API only)."""
+    cutoff = datetime.now(timezone.utc).timestamp() - 36 * 3600
+    pool: List[Dict[str, Any]] = []
+    for page in range(1, 6):
+        status, payload = api_req(
+            "GET",
+            f"{BASE}/api/v1/stories?status=published&sort=updated_at&order=desc&per_page=100&page={page}",
+            token=tsq_token,
+            timeout=60,
+        )
+        rows = (payload or {}).get("stories") or [] if status == 200 and isinstance(payload, dict) else []
+        if not rows:
+            break
+        stop = False
+        for r in rows:
+            try:
+                updated = datetime.fromisoformat(str(r.get("updated_at")).replace("Z", "+00:00")).timestamp()
+            except Exception:
+                continue
+            if updated < cutoff:
+                stop = True
+                break
+            if (
+                int(r["id"]) not in excluded_story_ids
+                and float(r.get("heat_score") or 0) >= 30
+                and (r.get("category") or "") not in ("Sports", "Weather", "Horoscope")
+                and int(r.get("source_count") or 0) >= 3
+            ):
+                pool.append(r)
+        if stop:
+            break
+    pool.sort(key=lambda r: (float(r.get("heat_score") or 0), str(r.get("updated_at") or "")), reverse=True)
+    for r in pool:
+        if _has_published_brief(tsq_token, int(r["id"])):
+            continue
+        return {
+            "mode": "editorial",
+            "story_id": int(r["id"]),
+            "slug": r.get("slug"),
+            "title": r.get("title"),
+            "category": r.get("category"),
+            "heat_score": float(r.get("heat_score") or 0),
+            "source_count": int(r.get("source_count") or 0),
+        }
+    return None
 
 
 def fetch_context(tsq_token: str, story_id: int) -> Dict[str, Any]:
@@ -482,25 +476,23 @@ def submit_brief(tsq_token: str, story_id: int, payload: Dict[str, Any], expecte
     return brief if isinstance(brief, dict) else {}
 
 
-def publish_brief(story_id: int, revision: int) -> None:
-    sql = f"""
-BEGIN;
-WITH admin_user AS (
-  SELECT id FROM users WHERE role='admin' ORDER BY id ASC LIMIT 1
-)
-UPDATE story_briefs sb
-SET status='published',
-    reviewed_by=(SELECT id FROM admin_user),
-    reviewed_at=NOW(),
-    updated_at=NOW(),
-    proposed_summary=NULL,
-    summary_base=NULL
-WHERE sb.story_id={int(story_id)}
-  AND sb.revision={int(revision)};
-DELETE FROM story_research_requests WHERE story_id={int(story_id)};
-COMMIT;
-""".strip()
-    ssh_psql_tsv(sql)
+def publish_brief(tsq_token: str, story_id: int, revision: int) -> None:
+    """Publish via REST (POST /brief/publish). Keeps the current story summary."""
+    status, payload = api_req(
+        "POST",
+        f"{BASE}/api/v1/stories/{int(story_id)}/brief/publish",
+        token=tsq_token,
+        data={"expected_revision": int(revision), "summary_decision": "keep"},
+        timeout=30,
+    )
+    if status == 409 and isinstance(payload, dict) and payload.get("code") == "stale_brief_revision":
+        raise StaleBriefRevisionError()
+    if status == 404 and "story not found" not in str(payload):
+        # Server predates POST /brief/publish: brief stays saved, awaiting review in admin.
+        print(f"dig-deeper: warn: publish endpoint missing (HTTP 404); story {story_id} brief awaits manual publish")
+        return
+    if status != 200:
+        raise RuntimeError(f"brief publish HTTP {status}: {payload}")
 
 
 def verify_status(tsq_token: str, story_id: int) -> Dict[str, Any]:
@@ -586,7 +578,7 @@ def main() -> None:
         if not candidates:
             candidate = select_vote_candidate(tsq_token, excluded_story_ids)
             if candidate is None:
-                candidate = select_editorial_candidate(excluded_story_ids)
+                candidate = select_editorial_candidate(tsq_token, excluded_story_ids)
         else:
             candidate = candidates.pop(0)
 
@@ -629,7 +621,7 @@ def main() -> None:
         try:
             saved = submit_brief(tsq_token, story_id, normalized, expected_revision)
             if args.publish:
-                publish_brief(story_id, int(saved.get("revision") or expected_revision + 1))
+                publish_brief(tsq_token, story_id, int(saved.get("revision") or expected_revision + 1))
         except StaleBriefRevisionError:
             continue
 

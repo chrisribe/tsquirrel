@@ -30,6 +30,7 @@ router.delete('/stories/:id', apiStoryController.delete);
 router.get('/stories/:storyRef/research-context', apiStoryController.researchContext);
 router.get('/stories/:id/brief', apiStoryController.getBrief);
 router.put('/stories/:id/brief', apiStoryController.putBrief);
+router.post('/stories/:id/brief/publish', apiStoryController.publishBrief);
 router.post('/stories/:id/research-sources', apiStoryController.registerResearchSource);
 router.post('/stories/:id/sources', apiStoryController.addSource);
 router.delete('/stories/:id/sources/:articleId', apiStoryController.removeSource);

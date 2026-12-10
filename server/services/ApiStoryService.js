@@ -156,6 +156,13 @@ class ApiStoryService {
     return this.stories.replaceBrief(storyId, input);
   }
 
+  // API tokens are not users, so reviewed_by stays NULL for API publishes.
+  async publishBrief(storyId, { expectedRevision, summaryDecision } = {}) {
+    const story = await this.stories.getById(storyId);
+    if (!story) return undefined;
+    return this.stories.publishBrief(storyId, { expectedRevision, reviewedBy: null, summaryDecision });
+  }
+
   async registerResearchSource(storyId, input) {
     return this.stories.registerResearchSource(storyId, input);
   }

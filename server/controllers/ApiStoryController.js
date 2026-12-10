@@ -169,6 +169,25 @@ const ApiStoryController = {
     }
   },
 
+  async publishBrief(req, res, next) {
+    try {
+      const id = parseId(req.params.id);
+      if (id === null) return res.status(400).json({ error: 'invalid story id' });
+      const body = req.body || {};
+      const brief = await serviceFor(req).publishBrief(id, {
+        expectedRevision: body.expected_revision,
+        summaryDecision: body.summary_decision,
+      });
+      if (brief === undefined) return res.status(404).json({ error: 'story not found' });
+      return res.json({ ok: true, brief });
+    } catch (error) {
+      if (![400, 404, 409].includes(error.status)) return next(error);
+      const payload = { error: error.message };
+      if (error.code) payload.code = error.code;
+      return res.status(error.status).json(payload);
+    }
+  },
+
   async registerResearchSource(req, res, next) {
     try {
       const id = parseId(req.params.id);
