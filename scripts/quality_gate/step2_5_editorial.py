@@ -68,6 +68,25 @@ def _needs_editorial(story):
     return False
 
 
+GRAB_BAG_TITLE_PATTERNS = [
+    re.compile(p, re.I)
+    for p in (
+        r"\btwo\b.*\bstories\b",
+        r"\btwo very different\b",
+        r"\bmultiple (cases|stories|incidents|events)\b",
+        r"\b(several|various|unrelated) (cases|stories|incidents|events)\b",
+        r"\bacross (the )?(uk|us|world|globe) and\b",
+        r"\b(roundup|round-up|mixed bag)\b",
+    )
+]
+
+
+def is_grab_bag_title(title):
+    """Mirror of server/lib/mergeGuard.js isGrabBagTitle."""
+    t = str(title or "")
+    return any(p.search(t) for p in GRAB_BAG_TITLE_PATTERNS)
+
+
 def _title_fallback(story, sources):
     current = _plain_text((story or {}).get("title"))
     if len(current.split()) >= 4:
@@ -252,7 +271,10 @@ def _llm_editor(or_key, story, sources):
                     "title, summary, squirrel_take, why_it_matters, category, tags. "
                     "Rules: title >=4 words, summary 1-2 factual sentences with concrete detail, "
                     "squirrel_take 1 sentence specific (no boilerplate), why_it_matters 1 sentence concrete impact, "
-                    "tags array of 3-5 meaningful words, no stop words, no generic AI phrasing."
+                    "tags array of 3-5 meaningful words, no stop words, no generic AI phrasing. "
+                    "A story covers exactly ONE news event: write title and summary about the event in current_story; "
+                    "if a source is about a different event, ignore it. Never write grab-bag titles such as "
+                    "'Two Very Different Stories' or 'Police Probe Multiple Cases'."
                 ),
             },
             {
@@ -456,6 +478,9 @@ def run(limit=50, dry_run=False):
         if not isinstance(gen, dict):
             gen = {}
         title = _plain_text(gen.get("title")) or _title_fallback(story, sources)
+        if is_grab_bag_title(title):
+            print(f"[step2_5] story {sid}: rejected grab-bag title {title!r}")
+            title = _title_fallback(story, sources)
         if len(title.split()) < 4:
             title = _title_fallback({"title": " ".join(title.split()[:12])}, sources)
 
