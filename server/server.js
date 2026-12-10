@@ -107,6 +107,8 @@ async function startServer() {
   app.set('signalService', new SignalService(pool));
   const ApiStoryService = require('./services/ApiStoryService');
   app.set('apiStoryService', new ApiStoryService(pool));
+  const DigestService = require('./services/DigestService');
+  app.set('digestService', new DigestService(pool));
 
   // Auth/session services
   const authService = require('./services/authService');
@@ -171,6 +173,7 @@ async function startServer() {
   app.use('/auth', require('./routes/auth'));
   app.use('/admin', require('./routes/admin'));
   app.use('/api/v1', require('./routes/api'));
+  app.use('/', require('./routes/digest'));
   app.use('/', require('./routes/web'));
 
   // Error handlers

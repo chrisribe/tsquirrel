@@ -1,0 +1,55 @@
+<%
+  const { digest, dateLabel, prev, next } = pageData;
+  const items = digest.items || [];
+  const comingUp = digest.coming_up || [];
+  const sourceTotal = items.reduce((n, it) => n + (Number(it.source_count) || 0), 0);
+  const fmtShort = d => new Date(d + 'T12:00:00Z').toLocaleDateString('en-US', { timeZone: 'UTC', weekday: 'short', month: 'short', day: 'numeric' });
+%>
+<article class="wc">
+  <nav class="wc-nav" aria-label="Digest days">
+    <% if (prev) { %><a href="/whats-changed/<%= prev.date %>" rel="prev">← <%= prev.label %></a><span class="wc-sep">|</span><% } %>
+    <b><%= dateLabel %></b>
+    <% if (next) { %><span class="wc-sep">|</span><a href="/whats-changed/<%= next.date %>" rel="next"><%= next.label %> →</a><% } %>
+  </nav>
+
+  <h1>What changed</h1>
+  <p class="wc-dek"><%= items.length %> <%= items.length === 1 ? 'story' : 'stories' %> that moved since yesterday. Only the new part, why it matters, and — when they do — where the sources disagree.</p>
+  <p class="wc-meta"><%= Math.max(1, Math.round(items.length * 0.6)) %> min read · built from <%= sourceTotal %> news sources</p>
+
+  <% items.forEach((it, i) => { %>
+  <section class="wc-it">
+    <div class="wc-n"><%= String(i + 1).padStart(2, '0') %></div>
+    <div>
+      <p class="wc-cat"><%= it.category %> · <%= it.source_count %> <%= it.source_count === 1 ? 'source' : 'sources' %></p>
+      <h2><a href="/story/<%= it.story_slug %>"><%= it.headline %></a></h2>
+      <p class="wc-ch"><span class="wc-k">New</span><%= it.changed %></p>
+      <p class="wc-mt"><span class="wc-k">Why it matters</span><%= it.why_it_matters %></p>
+      <% if (it.disagreement && Array.isArray(it.disagreement.views) && it.disagreement.views.length >= 2) { %>
+      <div class="wc-dis">
+        <p class="wc-k">Where they differ</p>
+        <p class="wc-pt"><%= it.disagreement.point %></p>
+        <ul>
+          <% it.disagreement.views.slice(0, 2).forEach(v => { %>
+          <li><b><%= v.source %></b><span><%= v.view %></span></li>
+          <% }) %>
+        </ul>
+      </div>
+      <% } %>
+      <% if (it.has_deep_dive) { %>
+      <p class="wc-dd"><a href="/story/<%= it.story_slug %>#dig-deeper">🔎 Read the Deep Dive →</a></p>
+      <% } %>
+    </div>
+  </section>
+  <% }) %>
+
+  <% if (comingUp.length) { %>
+  <section class="wc-ahead">
+    <h3>Coming up</h3>
+    <ul>
+      <% comingUp.forEach(c => { %>
+      <li><time datetime="<%= c.date %>"><%= fmtShort(c.date) %></time><span><% if (c.story_slug) { %><a href="/story/<%= c.story_slug %>"><%= c.text %></a><% } else { %><%= c.text %><% } %></span></li>
+      <% }) %>
+    </ul>
+  </section>
+  <% } %>
+</article>

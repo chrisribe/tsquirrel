@@ -5,6 +5,7 @@ const router = express.Router();
 const apiTokenAuth = require('../middleware/apiTokenAuthMiddleware');
 const apiIdempotency = require('../middleware/apiIdempotencyMiddleware');
 const apiStoryController = require('../controllers/ApiStoryController');
+const apiDigestController = require('../controllers/ApiDigestController');
 
 router.use(apiTokenAuth);
 router.use(apiIdempotency);
@@ -58,5 +59,10 @@ router.get('/radar/signals/:signalId', apiStoryController.getRadarSignal);
 router.post('/radar/signals/scan', apiStoryController.scanRadarSignals);
 router.post('/radar/signals/:signalId/create-story', apiStoryController.createStoryFromSignal);
 router.post('/radar/signals/:signalId/dismiss', apiStoryController.dismissSignal);
+
+// ── Daily "What changed" digests ───────────────────────────────────────────
+router.get('/digests/:date', apiDigestController.get);
+router.put('/digests/:date', apiDigestController.put);
+router.post('/digests/:date/publish', apiDigestController.publish);
 
 module.exports = router;
