@@ -262,7 +262,7 @@ def fetch_background(ork: str, story: Dict[str, Any], source_notes: List[Dict[st
     return out, cost
 
 
-def call_openrouter(ork: str, ctx: Dict[str, Any], mode: str) -> Tuple[Dict[str, Any], float]:
+def call_openrouter(ork: str, ctx: Dict[str, Any], mode: str, feedback: str = "") -> Tuple[Dict[str, Any], float]:
     story = ctx["story"]
     sources = ctx.get("sources") or []
 
@@ -308,6 +308,7 @@ def call_openrouter(ork: str, ctx: Dict[str, Any], mode: str) -> Tuple[Dict[str,
             "category": story.get("category"),
         },
         "objective": "Explain why now and what changed, with specifics from full article text that the summary lacks.",
+        **({"retry_feedback": feedback} if feedback else {}),
         "sources": source_notes,
         "background": [{"i": i, **b} for i, b in enumerate(background)],
         "constraints": {
@@ -600,10 +601,26 @@ def main() -> None:
             continue
 
         model_out = {}
+        valid_ids = [int(s["article_id"]) for s in sources if s.get("article_id") is not None]
+        call_cost = 0.0
         try:
-            model_out, call_cost = call_openrouter(or_key, ctx, candidate.get("mode", "editorial"))
-            valid_ids = [int(s["article_id"]) for s in sources if s.get("article_id") is not None]
-            normalized = normalize_brief(model_out, valid_ids)
+            try:
+                model_out, call_cost = call_openrouter(or_key, ctx, candidate.get("mode", "editorial"))
+                normalized = normalize_brief(model_out, valid_ids)
+            except RuntimeError as first:
+                # One corrective retry for validation misses (too few facts / thin / narrow citations).
+                if not any(k in str(first) for k in ("facts invalid", "too thin", "citations too narrow", "introduction too short")):
+                    raise
+                print(f"candidate {story_id} retry after: {first}", file=sys.stderr)
+                feedback = (
+                    f"Your previous answer was rejected: {first}. Return 3-5 news facts that each cite article_ids, "
+                    "use at least 2 different article_ids overall, 3-5 sentences per fact (total over 220 words), "
+                    "an introduction of 2-3 full sentences, and ONLY numbers that appear verbatim in the cited source text "
+                    "(facts with unsupported numbers are deleted)."
+                )
+                model_out, retry_cost = call_openrouter(or_key, ctx, candidate.get("mode", "editorial"), feedback)
+                call_cost += retry_cost
+                normalized = normalize_brief(model_out, valid_ids)
         except Exception as e:
             print(f"candidate {story_id} rejected: {e}", file=sys.stderr)
             if args.dry_run and model_out:
