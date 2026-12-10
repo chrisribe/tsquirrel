@@ -502,6 +502,28 @@ const migrations = [
       `);
     }
   },
+  {
+    version: 27,
+    description: 'Daily "What changed" digests',
+    up: async (pool) => {
+      await pool.query(`
+        CREATE TABLE IF NOT EXISTS daily_digests (
+          id SERIAL PRIMARY KEY,
+          digest_date DATE NOT NULL UNIQUE,
+          status VARCHAR(16) NOT NULL DEFAULT 'draft' CHECK (status IN ('draft', 'published')),
+          items JSONB NOT NULL DEFAULT '[]'::jsonb,
+          coming_up JSONB NOT NULL DEFAULT '[]'::jsonb,
+          created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+          updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+          published_at TIMESTAMPTZ
+        )
+      `);
+      await pool.query(`
+        CREATE INDEX IF NOT EXISTS idx_daily_digests_published
+        ON daily_digests(digest_date DESC) WHERE status = 'published'
+      `);
+    }
+  },
   // Future migrations go here
 ];
 
