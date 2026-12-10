@@ -3,6 +3,7 @@
 const NewsDAO = require('../dao/NewsDAO');
 const { radarScan } = require('./RadarService');
 const { slugify } = require('../lib/slug');
+const { decideAttach } = require('../lib/mergeGuard');
 
 const intEnv = (name, fallback) => {
   const raw = process.env[name];
@@ -84,8 +85,14 @@ class SignalService {
     if (!signal) return null;
 
     const evidence = typeof signal.evidence === 'string' ? JSON.parse(signal.evidence) : (signal.evidence || {});
-    const articleIds = evidence.article_ids || [];
-    const articles = await this.dao.getArticlesByIds(articleIds);
+    const evidenceIds = evidence.article_ids || [];
+    const evidenceArticles = await this.dao.getArticlesByIds(evidenceIds);
+    // Merge guard: convergence groups articles by a shared bigram, which can be
+    // a generic phrase ("heavyweight title", "shuts down"). Keep only articles
+    // about the same specific event as the first one; the rest stay unattached
+    // and can form or join another story later.
+    const articles = await this._guardEvidence(evidenceArticles);
+    const articleIds = articles.length > 0 ? articles.map(a => a.id) : evidenceIds;
     const lead = articles.find(a => a.image_url)?.image_url || null;
 
     // Guard 1: if evidence already maps to a published story, do not create
@@ -141,6 +148,19 @@ class SignalService {
     await this.dao.linkSignalToStory(signal.id, draft.id);
 
     return draft;
+  }
+
+  async _guardEvidence(articles = [], { decide = decideAttach } = {}) {
+    const kept = [];
+    for (const article of articles) {
+      if (kept.length === 0) {
+        kept.push(article);
+        continue;
+      }
+      const decision = await decide(article.title, kept.map(a => a.title));
+      if (decision.attach) kept.push(article);
+    }
+    return kept;
   }
 
   async dismiss(signalId) {
