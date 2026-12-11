@@ -23,9 +23,11 @@ from run_dig_deeper_daily import fetch_context, fetch_fulltext, parse_json_from_
 
 MODEL = "deepseek/deepseek-v4-flash"
 TOP_N = 5
-WINDOW_HOURS = 24
+WINDOW_HOURS = 36  # wider window so quiet days still fill ~5 items; yesterday's stories are excluded
+MAX_PER_CATEGORY = 2
 EXCLUDED_CATEGORIES = {"weather", "horoscope", "horoscopes"}
 MAX_PAST_DAYS = 60
+HISTORICAL_GAP_YEARS = 3  # years older than this are history ("American Pie, 1971"), not a wrong-year slip
 
 MONTHS = {m: i for i, m in enumerate(
     ["january", "february", "march", "april", "may", "june", "july", "august",
@@ -35,6 +37,8 @@ _MON = r"(jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?
 ISO_RE = re.compile(r"\b(\d{4})-(\d{2})-(\d{2})\b")
 MDY_RE = re.compile(_MON + r"\.?\s+(\d{1,2})(?:st|nd|rd|th)?,?\s+(\d{4})\b", re.I)
 DMY_RE = re.compile(r"\b(\d{1,2})(?:st|nd|rd|th)?\s+" + _MON + r"\.?,?\s+(\d{4})\b", re.I)
+MD_RE = re.compile(_MON + r"\.?\s+(\d{1,2})(?:st|nd|rd|th)?\b", re.I)
+DM_RE = re.compile(r"\b(\d{1,2})(?:st|nd|rd|th)?\s+" + _MON + r"\b", re.I)
 MY_RE = re.compile(_MON + r"\.?\s+(\d{4})\b", re.I)
 YEAR_RE = re.compile(r"\b(19\d{2}|20\d{2})\b")
 NUM_RE = re.compile(r"\d[\d,]*(?:\.\d+)?")
@@ -111,10 +115,10 @@ def dates_ok(text: str, story_published: date, today: date, future_only: bool = 
             return False, f"date {d} is >{MAX_PAST_DAYS}d before story published {story_published}"
         if future_only and d < today:
             return False, f"upcoming date {d} is in the past"
-        if not future_only and d > today + timedelta(days=1):
-            return False, f"'new' development dated in the future ({d})"
+        if not future_only and d > today + timedelta(days=365 * 2):
+            return False, f"implausible future date ({d})"
     for y in years:
-        if y < floor.year:
+        if floor.year - HISTORICAL_GAP_YEARS <= y < floor.year:
             return False, f"year {y} predates story window"
         if y > today.year + 5:
             return False, f"implausible year {y}"
@@ -123,10 +127,24 @@ def dates_ok(text: str, story_published: date, today: date, future_only: bool = 
     return True, ""
 
 
+def stale_dates_ok(text: str, story_published: date) -> Tuple[bool, str]:
+    """Reject only dates/years well before the story (e.g. 'May 2026' in a Dec 2026 story)."""
+    floor = story_published - timedelta(days=MAX_PAST_DAYS)
+    full, years = extract_dates(text)
+    for d in full:
+        if d < floor:
+            return False, f"stale date {d}"
+    for y in years:
+        if floor.year - HISTORICAL_GAP_YEARS <= y < floor.year:
+            return False, f"stale year {y}"
+    return True, ""
+
+
 def numbers_grounded(text: str, source_text: str) -> Tuple[bool, List[str]]:
     """Every number (>=2 chars, not a plain year/day-of-month in a date) must appear in source text."""
     src = source_text.replace(",", "")
     stripped = MDY_RE.sub(" ", DMY_RE.sub(" ", ISO_RE.sub(" ", text)))
+    stripped = MD_RE.sub(" ", DM_RE.sub(" ", stripped))
     nums = [n.replace(",", "") for n in NUM_RE.findall(stripped)]
     missing = [n for n in nums if len(n) >= 2 and not YEAR_RE.fullmatch(n) and n not in src]
     return (not missing), missing
@@ -182,16 +200,27 @@ def list_recent_published(tsq: str, since: datetime) -> List[Dict[str, Any]]:
     return out
 
 
-def select_candidates(tsq: str, now: datetime, limit: int = TOP_N) -> List[Dict[str, Any]]:
+def previous_digest_slugs(tsq: str, day: date) -> set:
+    """Story slugs used in the previous day's digest, so the wider window doesn't repeat them."""
+    status, payload = api_req("GET", f"{BASE}/api/v1/digests/{(day - timedelta(days=1)).isoformat()}", token=tsq, timeout=30)
+    if status != 200 or not isinstance(payload, dict):
+        return set()
+    d = payload.get("digest") or payload
+    return {str(i.get("story_slug")) for i in (d.get("items") or []) if isinstance(i, dict) and i.get("story_slug")}
+
+
+def select_candidates(tsq: str, now: datetime, limit: int = TOP_N, skip_slugs: Optional[set] = None) -> List[Dict[str, Any]]:
     since = now - timedelta(hours=WINDOW_HOURS)
+    skip_slugs = skip_slugs or set()
     stories = [s for s in list_recent_published(tsq, since)
-               if str(s.get("category") or "").strip().lower() not in EXCLUDED_CATEGORIES]
+               if str(s.get("category") or "").strip().lower() not in EXCLUDED_CATEGORIES
+               and str(s.get("slug")) not in skip_slugs]
     stories.sort(key=lambda s: int(s.get("heat_score") or 0), reverse=True)
     picked = []
-    seen_cats = set()
+    per_cat: Dict[str, int] = {}
     for s in stories[: limit * 5]:
         cat = str(s.get("category") or "").strip().lower()
-        if cat in seen_cats:  # one story per category keeps the day varied
+        if per_cat.get(cat, 0) >= MAX_PER_CATEGORY:  # cap per category keeps the day varied
             continue
         ctx = fetch_context(tsq, int(s["id"]))
         sources = ctx.get("sources") or []
@@ -199,7 +228,7 @@ def select_candidates(tsq: str, now: datetime, limit: int = TOP_N) -> List[Dict[
         # Real change signal: >=2 sources overall and at least one new article in the window.
         if len(sources) < 2 or not new_sources:
             continue
-        seen_cats.add(cat)
+        per_cat[cat] = per_cat.get(cat, 0) + 1
         picked.append({"story": s, "ctx": ctx, "new_sources": new_sources})
         if len(picked) >= limit:
             break
@@ -271,6 +300,16 @@ def build_item(model: Dict[str, Any], story: Dict[str, Any], ctx: Dict[str, Any]
     ok, why_bad = dates_ok(changed, pub, today)
     if not ok:
         return None, [], [f"date guard: {why_bad}"]
+    # Headline / why-it-matters may mention future plans, so only stale past dates are wrong there.
+    ok, why_bad = stale_dates_ok(headline, pub)
+    if not ok:
+        notes.append(f"headline fell back to story title ({why_bad})")
+        headline = title_case(str(story.get("title") or "").strip())[:160]
+        if not stale_dates_ok(headline, pub)[0]:
+            return None, [], [f"date guard (headline): {why_bad}"]
+    ok, why_bad = stale_dates_ok(why, pub)
+    if not ok:
+        return None, [], [f"date guard (why_it_matters): {why_bad}"]
     ok, missing = numbers_grounded(changed, source_text)
     if not ok:
         return None, [], [f"ungrounded numbers {missing[:3]}"]
@@ -326,9 +365,17 @@ def self_test() -> None:
     assert not dates_ok("In March 2024 it began.", pub, today)[0]
     assert dates_ok("Talks resume on 2026-12-20.", pub, today, future_only=True)[0]
     assert not dates_ok("Vote on December 1, 2026.", pub, today, future_only=True)[0]  # past "next"
-    assert not dates_ok("It happened on Dec 30, 2026.", pub, today)[0]  # future "new"
+    assert dates_ok("Enforcement starts on May 26, 2027.", pub, today)[0]  # scheduled future date is fine
+    assert not dates_ok("It happened on Dec 30, 2029.", pub, today)[0]  # implausible future
     assert dates_ok("Pay is cut to $1 through 2028.", pub, today)[0]  # future plan year is fine
     assert not dates_ok("Founded in 2040.", pub, today)[0]
+    # headline guard: stale month-year caught, future plans allowed
+    assert not stale_dates_ok("UK Under-16 Social Media Ban Set for May 2026 Enforcement", pub)[0]
+    assert stale_dates_ok("UK Under-16 Social Media Ban Set for May 2027 Enforcement", pub)[0]
+    assert stale_dates_ok("Fed Hikes Rates, Signals More Increases in 2027", pub)[0]
+    assert stale_dates_ok("His 1971 hit American Pie defined an era.", pub)[0]  # history is fine
+    assert not stale_dates_ok("Ban set for 2025.", pub)[0]
+    assert numbers_grounded("On Dec 10, Putin spoke.", "")[0]  # day-of-month without year is not a fact number
     assert numbers_grounded("Rates rose 0.25 points to 4,500 bps.", "rose 0.25 ... 4500 bps")[0]
     assert not numbers_grounded("Killed 37 people.", "killed 12 people")[0]
     assert numbers_grounded("On Dec 9, 2026 it passed.", "")[0]
@@ -355,7 +402,7 @@ def main() -> None:
     today = now.date()
     tsq, ork = get_tokens()
 
-    candidates = select_candidates(tsq, now, limit=TOP_N * 2)  # extras backfill rejected items
+    candidates = select_candidates(tsq, now, limit=TOP_N * 2, skip_slugs=previous_digest_slugs(tsq, today))  # extras backfill rejected items
     items, coming, total_cost, report = [], [], 0.0, []
     for c in candidates:
         if len(items) >= TOP_N:
