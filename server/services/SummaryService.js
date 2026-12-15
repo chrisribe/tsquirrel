@@ -5,6 +5,7 @@
 
 const https = require('https');
 const { slugify } = require('../lib/slug');
+const { isGrabBagTitle } = require('../lib/mergeGuard');
 
 const TITLE_STOPWORDS = new Set([
   'a','an','and','are','as','at','be','by','for','from','has','have','in','into','is','it','its','of','on','or','that','the','their','to','was','were','with',
@@ -216,6 +217,8 @@ Output JSON only:
 Rules:
 - Only cluster headlines that describe the same event or direct development.
 - Singletons are valid and preferred over bad merges.
+- A shared generic phrase ("heavyweight title", "shuts down", "sold out") is NOT the same event.
+- Each story title describes exactly one event; never write grab-bag titles like "Two Very Different Stories" or "Multiple Cases".
 - Choose category from the allowed list.
 - Use "Other" only when none of the listed categories fit.`,
       },
@@ -268,6 +271,7 @@ Rules:
               content: `You are TSquirrel, an editorial synthesis engine for mobile readers.
 Return JSON only with keys: summary, squirrel_take, why_it_matters, tags, sentiment.
 Rules:
+- The story covers exactly ONE news event. If a source is about a different event, ignore it; never describe two unrelated events together.
 - summary: 2-4 sentences, factual, must add concrete details beyond title.
 - squirrel_take: 1-2 sentences, specific and human, include at least one concrete fact/name/number.
 - why_it_matters: 1-2 sentences, explain impact on real people or institutions.
@@ -297,7 +301,8 @@ Rules:
       // Heat score: source count × recency bonus
       const heatScore = unitArticles.length * 10;
       const primaryTitle = (unitArticles[0] && unitArticles[0].title) || cluster.title || 'Story';
-      const storyTitle = unitArticles.length > 1 ? (cluster.title || primaryTitle) : primaryTitle;
+      const clusterTitle = cluster.title && !isGrabBagTitle(cluster.title) ? cluster.title : null;
+      const storyTitle = unitArticles.length > 1 ? (clusterTitle || primaryTitle) : primaryTitle;
       const category = normalizeCategory(cluster.category, unitArticles.map((a) => a.title));
 
       if (!summary) {

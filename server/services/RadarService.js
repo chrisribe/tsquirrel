@@ -6,6 +6,7 @@
 // See docs/NEWS-RADAR.md for the design rationale.
 
 const NewsDAO = require('../dao/NewsDAO');
+const { decideAttach } = require('../lib/mergeGuard');
 
 const FRESH_TRUSTED_SOURCE_SLUGS = (process.env.TSQ_RADAR_FRESH_TRUSTED_SOURCES || 'reuters,bbc,ap,associated-press')
   .split(',')
@@ -42,6 +43,21 @@ function normalizeFreshTopic(article) {
   return terms.join(' ');
 }
 
+// Merge guard for follow-up suggestions: only suggest articles about the same
+// specific event as the story (see lib/mergeGuard.js).
+async function guardSuggestions(dao, story, candidateIds, { decide = decideAttach } = {}) {
+  if (candidateIds.length === 0) return [];
+  const attached = await dao.getArticlesByIds(story.attached_ids || []);
+  const storyTitles = [story.title, ...attached.map(a => a.title)];
+  const candidates = await dao.getArticlesByIds(candidateIds);
+  const kept = [];
+  for (const article of candidates) {
+    const decision = await decide(article.title, storyTitles);
+    if (decision.attach) kept.push(article.id);
+  }
+  return kept;
+}
+
 /**
  * Main radar scan — run after each ingest.
  * Detects convergence signals and persists new ones via the DAO.
@@ -68,7 +84,8 @@ async function radarScan(pool) {
     const existingStory = await dao.findStoryForArticles(hit.article_ids);
     if (existingStory) {
       const attachedIds = new Set(existingStory.attached_ids || []);
-      const newIds = hit.article_ids.filter(id => !attachedIds.has(id));
+      const candidateIds = hit.article_ids.filter(id => !attachedIds.has(id));
+      const newIds = await guardSuggestions(dao, existingStory, candidateIds);
       if (newIds.length > 0) {
         const n = await dao.suggestSources(existingStory.id, newIds, `radar:${hit.topic}`);
         if (n > 0) {
@@ -151,4 +168,4 @@ async function radarScan(pool) {
   return created;
 }
 
-module.exports = { radarScan };
+module.exports = { radarScan, guardSuggestions };

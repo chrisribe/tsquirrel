@@ -3,6 +3,7 @@
 const crypto = require('crypto');
 const NewsDAO = require('../dao/NewsDAO');
 const { slugify } = require('../lib/slug');
+const { isGrabBagTitle } = require('../lib/mergeGuard');
 const { isLowQualityImage, fetchOgImage } = require('./IngestionService');
 
 const TITLE_STOPWORDS = new Set([
@@ -455,6 +456,14 @@ class StoryService {
         'title_incomplete_phrase',
         'title appears clipped/incomplete; ending word is dangling',
         { field: 'title', meta: { ending: this._endingToken(title) } }
+      ));
+    }
+
+    if (title && isGrabBagTitle(title)) {
+      blockers.push(this._buildBlocker(
+        'title_grab_bag',
+        'title covers several unrelated events; a story must cover exactly one event',
+        { field: 'title' }
       ));
     }
 
