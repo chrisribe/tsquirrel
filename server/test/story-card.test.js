@@ -65,8 +65,6 @@ test('partial renders escaped content, all boxes, hidden answers', () => {
   assert.ok(/data-countdown="2999-01-01"/.test(html));
 });
 
-test('layout: regular boxes pair up, wide go last, odd regular becomes wide', () => {
-  const c = loadStoryCard(7); // 3 regular + 1 wide → 2 regular + 2 wide
-  assert.deepEqual(c.boxes.map((b) => Boolean(b.wide)), [false, false, true, true]);
-  assert.equal(c.boxes[3].label, 'L4');
+test('single-column: boxes keep generator order', () => {
+  assert.deepEqual(loadStoryCard(7).boxes.map((b) => b.label), ['L1', 'L2', 'L3', 'L4']);
 });
