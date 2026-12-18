@@ -64,3 +64,9 @@ test('partial renders escaped content, all boxes, hidden answers', () => {
   assert.ok(/class="tsq-card-q wide"/.test(html));
   assert.ok(/data-countdown="2999-01-01"/.test(html));
 });
+
+test('layout: regular boxes pair up, wide go last, odd regular becomes wide', () => {
+  const c = loadStoryCard(7); // 3 regular + 1 wide → 2 regular + 2 wide
+  assert.deepEqual(c.boxes.map((b) => Boolean(b.wide)), [false, false, true, true]);
+  assert.equal(c.boxes[3].label, 'L4');
+});

@@ -30,6 +30,11 @@ function loadStoryCard(storyId) {
       const d = new Date(`${card.countdown.date}T00:00:00Z`);
       if (Number.isNaN(d.getTime()) || d.getTime() < Date.now()) card.countdown = null; // expired → hide
     }
+    // Layout: regular boxes pair up in 2 columns, wide boxes go last; an odd regular box becomes wide.
+    const regular = card.boxes.filter((b) => !b.wide);
+    const wide = card.boxes.filter((b) => b.wide);
+    if (regular.length % 2 === 1) wide.unshift({ ...regular.pop(), wide: true });
+    card.boxes = [...regular, ...wide];
     const byId = new Map((card.sources || []).map((s) => [Number(s.article_id), s]));
     card.boxes = card.boxes.map((b) => ({
       ...b,
