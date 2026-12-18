@@ -1,5 +1,5 @@
 <%# CE2 story card. Data from lib/storyCard.js. All values escaped. %>
-<section class="tsq-card" aria-label="Story at a glance" data-ga-event="story_card_view" data-ga-story="<%= card.story_id %>">
+<section class="tsq-card" aria-label="Story at a glance" data-story-id="<%= card.story_id %>" data-has-countdown="<%= card.countdown ? 1 : 0 %>">
   <% if (card.status_label) { %><span class="tsq-card-status">● <%= card.status_label %></span><% } %>
   <% if (card.countdown) { %>
     <div class="tsq-card-big" data-countdown="<%= card.countdown.date %>"><%= Math.max(0, Math.ceil((new Date(card.countdown.date + 'T00:00:00Z') - Date.now()) / 864e5)) %> days</div>
@@ -9,7 +9,7 @@
   <% } %>
   <div class="tsq-card-grid">
     <% card.boxes.forEach((b, i) => { %>
-      <button type="button" class="tsq-card-q<%= b.wide ? ' wide' : '' %>" aria-expanded="false" aria-controls="tsq-ans-<%= i %>" data-ga-event="story_card_tap" data-ga-box="<%= i %>">
+      <button type="button" class="tsq-card-q<%= b.wide ? ' wide' : '' %>" aria-expanded="false" aria-controls="tsq-ans-<%= i %>" data-box-index="<%= i %>" data-box-label="<%= b.label %>">
         <span class="k"><%= b.label %></span>
         <span class="v"><%= b.value %></span>
         <span class="ask"><%= b.question %>&nbsp;→</span>
@@ -51,9 +51,24 @@
   var g=document.currentScript.previousElementSibling.previousElementSibling.querySelector('.tsq-card-grid');
   var big=g.parentNode.querySelector('[data-countdown]');
   if(big){var d=Math.ceil((new Date(big.dataset.countdown+'T00:00:00Z')-Date.now())/864e5);big.textContent=Math.max(0,d)+' days';}
+  // ── Analytics: did readers explore the card? (GA4 via window.tsqTrack; no-op when tracking is off)
+  var sec=g.parentNode, sid=Number(sec.dataset.storyId), nBoxes=g.querySelectorAll('.tsq-card-q').length;
+  var t0=null, opens=0, seen={}, openIdx=null, openAt=0, maxDwell=0;
+  function send(name,p){try{if(typeof window.tsqTrack==='function')window.tsqTrack(name,Object.assign({story_id:sid,box_count:nBoxes},p||{}));}catch(_){}}
+  function closeCurrent(){if(openIdx===null)return;var d=Date.now()-openAt;if(d>maxDwell)maxDwell=d;send('story_card_close',{box_index:openIdx,dwell_ms:d});openIdx=null;}
+  if('IntersectionObserver' in window){var io=new IntersectionObserver(function(es){es.forEach(function(e){if(e.isIntersecting&&t0===null){t0=Date.now();send('story_card_view',{has_countdown:sec.dataset.hasCountdown==='1'});io.disconnect();}});},{threshold:0.5});io.observe(sec);}
+  var summarized=false;
+  function summary(){if(summarized||t0===null)return;summarized=true;closeCurrent();var u=Object.keys(seen).length;
+    send('story_card_summary',{opens:opens,unique_boxes:u,explored:u>0,explored_all:u===nBoxes,max_dwell_ms:maxDwell,time_on_card_ms:Date.now()-t0,transport_type:'beacon'});}
+  addEventListener('pagehide',summary);document.addEventListener('visibilitychange',function(){if(document.visibilityState==='hidden')summary();});
   g.addEventListener('click',function(ev){
     var b=ev.target.closest('.tsq-card-q');if(!b)return;
     var wasOpen=b.getAttribute('aria-expanded')==='true';
+    closeCurrent();
+    if(!wasOpen){var bi=Number(b.dataset.boxIndex);opens++;var first=!seen[bi];seen[bi]=1;openIdx=bi;openAt=Date.now();
+      if(opens===1)send('story_card_explore',{});            // once per page view: reader opened ≥1 box
+      if(first&&Object.keys(seen).length===nBoxes)send('story_card_explore_all',{}); // opened every box
+      send('story_card_open',{box_index:bi,box_label:b.dataset.boxLabel,open_number:opens,first_open_of_box:first,ms_since_view:t0===null?null:Date.now()-t0});}
     g.querySelectorAll('.tsq-card-q').forEach(function(q){q.setAttribute('aria-expanded','false');var a=document.getElementById(q.getAttribute('aria-controls'));a.hidden=true;});
     if(wasOpen)return;
     var ans=document.getElementById(b.getAttribute('aria-controls'));
