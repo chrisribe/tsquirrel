@@ -30,7 +30,7 @@ function show(){const p=P[i];$('f').src=p.f;$('t').textContent=(i? 'm'+String(i)
 $('prev').onclick=()=>{if(i>0){i--;show()}};$('next').onclick=()=>{if(i<P.length-1){i++;show()}};
 document.querySelectorAll('#vote button').forEach(b=>b.onclick=()=>{const f=P[i].f;votes[f]=votes[f]===b.dataset.v?undefined:b.dataset.v;localStorage.setItem(K,JSON.stringify(votes));show()});
 addEventListener('keydown',e=>{if(e.key==='ArrowRight')$('next').click();if(e.key==='ArrowLeft')$('prev').click()});
-$('f').addEventListener('load',()=>{try{const d=$('f').contentDocument;const mb=d.querySelector('.mock-bar');if(mb)mb.style.display='none';const s=P[i].s&&d.querySelector(P[i].s);if(s){s.style.outline='3px solid #e07b39';s.style.outlineOffset='4px';s.style.borderRadius='6px';s.scrollIntoView({block:'center'})}
+$('f').addEventListener('load',()=>{try{const d=$('f').contentDocument;const mb=d.querySelector('.mock-bar');if(mb)mb.style.display='none';const s=P[i].s&&d.querySelector(P[i].s);if(s){s.style.outline='3px solid #e07b39';s.style.outlineOffset='4px';s.style.borderRadius='6px';const se=d.scrollingElement;se.scrollTop=Math.max(0,s.getBoundingClientRect().top+se.scrollTop-80)}
  let x0=null;d.addEventListener('touchstart',e=>x0=e.touches[0].clientX,{passive:true});
  d.addEventListener('touchend',e=>{if(x0==null)return;const dx=e.changedTouches[0].clientX-x0;if(Math.abs(dx)>80){dx<0?$('next').click():$('prev').click()}x0=null});}catch(e){}});
 show();
