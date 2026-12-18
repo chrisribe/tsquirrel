@@ -48,6 +48,7 @@ services:
       OPENAI_BASE_URL: ${OPENAI_BASE_URL:-https://api.openai.com}
       SUMMARY_MODEL: ${SUMMARY_MODEL:-gpt-4o-mini}
       INGEST_INTERVAL_MS: ${INGEST_INTERVAL_MS:-21600000}
+      TSQ_STORY_CARD: ${TSQ_STORY_CARD:-off}
     networks:
       - proxy-net
       - default
