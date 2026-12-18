@@ -28,7 +28,7 @@
 .tsq-card-status{display:inline-block;background:var(--accent-pale,#fff3eb);color:#8a4210;border-radius:999px;padding:3px 10px;font-size:.8rem;font-weight:600}
 .tsq-card-big{font-size:2.4rem;font-weight:800;color:var(--brand,#2c5f2e);line-height:1.1;margin-top:8px}
 .tsq-card-sub{color:var(--muted,#7a7068);font-size:.85rem;margin-top:4px}
-.tsq-card-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:14px 0 6px}
+.tsq-card-grid{display:grid;grid-template-columns:1fr;gap:8px;margin:14px 0 6px}
 .tsq-card .tsq-card-q{all:unset;box-sizing:border-box;display:flex;flex-direction:column;justify-content:flex-start;min-width:0;cursor:pointer;background:#f5f3ef;border:2px solid transparent;border-radius:10px;padding:10px 12px;text-align:left}
 .tsq-card .tsq-card-q.wide{grid-column:1/-1}
 .tsq-card .tsq-card-q:focus-visible{border-color:var(--brand,#2c5f2e)}
@@ -72,11 +72,7 @@
     g.querySelectorAll('.tsq-card-q').forEach(function(q){q.setAttribute('aria-expanded','false');var a=document.getElementById(q.getAttribute('aria-controls'));a.hidden=true;});
     if(wasOpen)return;
     var ans=document.getElementById(b.getAttribute('aria-controls'));
-    var qs=[].slice.call(g.querySelectorAll('.tsq-card-q'));var i=qs.indexOf(b);
-    // on 2-col layout, open answer below the row (after the right-hand partner)
-    var col=0,anchor=b;for(var j=0;j<=i;j++){var w=qs[j].classList.contains('wide');if(w){col=0;continue;}col=(col+1)%2;}
-    if(!b.classList.contains('wide')&&col===1&&qs[i+1]&&!qs[i+1].classList.contains('wide'))anchor=qs[i+1];
-    anchor.after(ans);ans.hidden=false;b.setAttribute('aria-expanded','true');
+    b.after(ans);ans.hidden=false;b.setAttribute('aria-expanded','true');
   });
 })();
 </script>
