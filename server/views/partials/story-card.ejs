@@ -1,0 +1,82 @@
+<%# CE2 story card. Data from lib/storyCard.js. All values escaped. %>
+<section class="tsq-card" aria-label="Story at a glance" data-story-id="<%= card.story_id %>" data-has-countdown="<%= card.countdown ? 1 : 0 %>">
+  <% if (card.status_label) { %><span class="tsq-card-status">● <%= card.status_label %></span><% } %>
+  <% if (card.countdown) { %>
+    <div class="tsq-card-big" data-countdown="<%= card.countdown.date %>"><%= Math.max(0, Math.ceil((new Date(card.countdown.date + 'T00:00:00Z') - Date.now()) / 864e5)) %> days</div>
+    <div class="tsq-card-sub"><%= card.countdown.label %> · <%= new Date(card.countdown.date + 'T00:00:00Z').toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }) %> · tap&nbsp;any&nbsp;box</div>
+  <% } else { %>
+    <div class="tsq-card-sub">At a glance · tap&nbsp;any&nbsp;box</div>
+  <% } %>
+  <div class="tsq-card-grid">
+    <% card.boxes.forEach((b, i) => { %>
+      <button type="button" class="tsq-card-q<%= b.wide ? ' wide' : '' %>" aria-expanded="false" aria-controls="tsq-ans-<%= i %>" data-box-index="<%= i %>" data-box-label="<%= b.label %>">
+        <span class="k"><%= b.label %></span>
+        <span class="v"><%= b.value %></span>
+        <span class="ask"><%= b.question %>&nbsp;→</span>
+      </button>
+      <div class="tsq-card-ans" id="tsq-ans-<%= i %>" hidden>
+        <strong><%= b.question %></strong>
+        <p><%= b.answer %></p>
+        <% if (b.sourceNames && b.sourceNames.length) { %><span class="src"><%= b.sourceNames.join(', ') %></span><% } %>
+      </div>
+    <% }) %>
+  </div>
+  <% if (card.why_now) { %><p class="tsq-card-why"><strong>Why now:</strong> <%= card.why_now %></p><% } %>
+</section>
+<style>
+.tsq-card{background:var(--card-bg,#fff);border:1px solid var(--border,#e2ddd6);border-radius:12px;padding:14px;margin:12px 0 16px;overflow-wrap:anywhere}
+.tsq-card-status{display:inline-block;background:var(--accent-pale,#fff3eb);color:#8a4210;border-radius:999px;padding:3px 10px;font-size:.8rem;font-weight:600}
+.tsq-card-big{font-size:2.4rem;font-weight:800;color:var(--brand,#2c5f2e);line-height:1.1;margin-top:8px}
+.tsq-card-sub{color:var(--muted,#7a7068);font-size:.85rem;margin-top:4px}
+.tsq-card-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:14px 0 6px}
+.tsq-card .tsq-card-q{all:unset;box-sizing:border-box;display:flex;flex-direction:column;justify-content:flex-start;min-width:0;cursor:pointer;background:#f5f3ef;border:2px solid transparent;border-radius:10px;padding:10px 12px;text-align:left}
+.tsq-card .tsq-card-q.wide{grid-column:1/-1}
+.tsq-card .tsq-card-q:focus-visible{border-color:var(--brand,#2c5f2e)}
+.tsq-card .tsq-card-q[aria-expanded=true]{background:var(--brand-pale,#e8f5e9);border-color:var(--brand-mid,#3d7a40)}
+.tsq-card .tsq-card-q{position:relative;transition:background .15s,border-color .15s,transform .15s,box-shadow .15s}
+.tsq-card .tsq-card-q::after{content:"";position:absolute;top:11px;right:10px;width:16px;height:16px;background:no-repeat center/16px url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%232c5f2e' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");transition:transform .2s}
+.tsq-card .tsq-card-q[aria-expanded=true]::after{transform:rotate(180deg)}
+@media (hover:hover){.tsq-card .tsq-card-q:hover{background:#eef6ee;border-color:var(--brand-light,#52a653);transform:translateY(-1px);box-shadow:0 2px 6px rgba(0,0,0,.08)}.tsq-card .tsq-card-q:hover .ask{text-decoration:underline}}
+.tsq-card .tsq-card-q:active{transform:scale(.98)}
+.tsq-card-q .k{padding-right:26px;line-height:16px;min-height:16px;overflow-wrap:normal;word-break:normal;hyphens:auto}
+.tsq-card-q .k{display:block;font-size:.68rem;text-transform:uppercase;letter-spacing:.03em;color:var(--muted,#7a7068)}
+.tsq-card-q .v{display:block;font-weight:700;line-height:1.3;margin-top:2px}
+.tsq-card-q .ask{display:block;font-size:.78rem;color:var(--brand,#2c5f2e);margin-top:4px}
+.tsq-card-ans{grid-column:1/-1;background:#fff;border:1px solid var(--brand-mid,#3d7a40);border-radius:10px;padding:12px 14px}
+.tsq-card-ans p{margin:4px 0}.tsq-card-ans .src{font-size:.78rem;color:var(--muted,#7a7068)}
+.tsq-card-why{margin:10px 0 0;font-size:.95rem}
+</style>
+<script>
+(function(){
+  var g=document.currentScript.previousElementSibling.previousElementSibling.querySelector('.tsq-card-grid');
+  var big=g.parentNode.querySelector('[data-countdown]');
+  if(big){var d=Math.ceil((new Date(big.dataset.countdown+'T00:00:00Z')-Date.now())/864e5);big.textContent=Math.max(0,d)+' days';}
+  // ── Analytics: did readers explore the card? (GA4 via window.tsqTrack; no-op when tracking is off)
+  var sec=g.parentNode, sid=Number(sec.dataset.storyId), nBoxes=g.querySelectorAll('.tsq-card-q').length;
+  var t0=null, opens=0, seen={}, openIdx=null, openAt=0, maxDwell=0;
+  function send(name,p){try{if(typeof window.tsqTrack==='function')window.tsqTrack(name,Object.assign({story_id:sid,box_count:nBoxes},p||{}));}catch(_){}}
+  function closeCurrent(){if(openIdx===null)return;var d=Date.now()-openAt;if(d>maxDwell)maxDwell=d;send('story_card_close',{box_index:openIdx,dwell_ms:d});openIdx=null;}
+  if('IntersectionObserver' in window){var io=new IntersectionObserver(function(es){es.forEach(function(e){if(e.isIntersecting&&t0===null){t0=Date.now();send('story_card_view',{has_countdown:sec.dataset.hasCountdown==='1'});io.disconnect();}});},{threshold:0.5});io.observe(sec);}
+  var summarized=false;
+  function summary(){if(summarized||t0===null)return;summarized=true;closeCurrent();var u=Object.keys(seen).length;
+    send('story_card_summary',{opens:opens,unique_boxes:u,explored:u>0,explored_all:u===nBoxes,max_dwell_ms:maxDwell,time_on_card_ms:Date.now()-t0,transport_type:'beacon'});}
+  addEventListener('pagehide',summary);document.addEventListener('visibilitychange',function(){if(document.visibilityState==='hidden')summary();});
+  g.addEventListener('click',function(ev){
+    var b=ev.target.closest('.tsq-card-q');if(!b)return;
+    var wasOpen=b.getAttribute('aria-expanded')==='true';
+    closeCurrent();
+    if(!wasOpen){var bi=Number(b.dataset.boxIndex);opens++;var first=!seen[bi];seen[bi]=1;openIdx=bi;openAt=Date.now();
+      if(opens===1)send('story_card_explore',{});            // once per page view: reader opened ≥1 box
+      if(first&&Object.keys(seen).length===nBoxes)send('story_card_explore_all',{}); // opened every box
+      send('story_card_open',{box_index:bi,box_label:b.dataset.boxLabel,open_number:opens,first_open_of_box:first,ms_since_view:t0===null?null:Date.now()-t0});}
+    g.querySelectorAll('.tsq-card-q').forEach(function(q){q.setAttribute('aria-expanded','false');var a=document.getElementById(q.getAttribute('aria-controls'));a.hidden=true;});
+    if(wasOpen)return;
+    var ans=document.getElementById(b.getAttribute('aria-controls'));
+    var qs=[].slice.call(g.querySelectorAll('.tsq-card-q'));var i=qs.indexOf(b);
+    // on 2-col layout, open answer below the row (after the right-hand partner)
+    var col=0,anchor=b;for(var j=0;j<=i;j++){var w=qs[j].classList.contains('wide');if(w){col=0;continue;}col=(col+1)%2;}
+    if(!b.classList.contains('wide')&&col===1&&qs[i+1]&&!qs[i+1].classList.contains('wide'))anchor=qs[i+1];
+    anchor.after(ans);ans.hidden=false;b.setAttribute('aria-expanded','true');
+  });
+})();
+</script>

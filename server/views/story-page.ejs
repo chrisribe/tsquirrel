@@ -1,5 +1,5 @@
 <%
-  const { story, articles, related, brief, researchRequest } = pageData;
+  const { story, articles, related, brief, researchRequest, storyCard } = pageData;
   function timeAgo(date) {
     const now = new Date();
     const diff = Math.floor((now - new Date(date)) / 1000);
@@ -31,6 +31,7 @@
       <span class="story-time">Published <%= timeAgo(story.published_at || story.created_at) %> · <%= story.source_count %> source<%= story.source_count != 1 ? 's' : '' %></span>
     </div>
     <h1><%= story.title %></h1>
+    <% if (storyCard) { %><%- include('partials/story-card', { card: storyCard }) %><% } %>
 
     <% if (story.why_it_matters) { %>
       <div class="why-it-matters">
