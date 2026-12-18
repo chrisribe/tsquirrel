@@ -1,0 +1,61 @@
+<%# CE2 story card. Data from lib/storyCard.js. All values escaped. %>
+<section class="tsq-card" aria-label="Story at a glance" data-ga-event="story_card_view" data-ga-story="<%= card.story_id %>">
+  <% if (card.status_label) { %><span class="tsq-card-status">● <%= card.status_label %></span><% } %>
+  <% if (card.countdown) { %>
+    <div class="tsq-card-big" data-countdown="<%= card.countdown.date %>"><%= Math.max(0, Math.ceil((new Date(card.countdown.date + 'T00:00:00Z') - Date.now()) / 864e5)) %> days</div>
+    <div class="tsq-card-sub"><%= card.countdown.label %> · <%= new Date(card.countdown.date + 'T00:00:00Z').toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }) %> · tap any box</div>
+  <% } else { %>
+    <div class="tsq-card-sub">At a glance · tap any box</div>
+  <% } %>
+  <div class="tsq-card-grid">
+    <% card.boxes.forEach((b, i) => { %>
+      <button type="button" class="tsq-card-q<%= b.wide ? ' wide' : '' %>" aria-expanded="false" aria-controls="tsq-ans-<%= i %>" data-ga-event="story_card_tap" data-ga-box="<%= i %>">
+        <span class="k"><%= b.label %></span>
+        <span class="v"><%= b.value %></span>
+        <span class="ask"><%= b.question %> →</span>
+      </button>
+      <div class="tsq-card-ans" id="tsq-ans-<%= i %>" hidden>
+        <strong><%= b.question %></strong>
+        <p><%= b.answer %></p>
+        <% if (b.sourceNames && b.sourceNames.length) { %><span class="src"><%= b.sourceNames.join(', ') %></span><% } %>
+      </div>
+    <% }) %>
+  </div>
+  <% if (card.why_now) { %><p class="tsq-card-why"><strong>Why now:</strong> <%= card.why_now %></p><% } %>
+</section>
+<style>
+.tsq-card{background:var(--card-bg,#fff);border:1px solid var(--border,#e2ddd6);border-radius:12px;padding:14px;margin:12px 0 16px;overflow-wrap:anywhere}
+.tsq-card-status{display:inline-block;background:var(--accent-pale,#fff3eb);color:#8a4210;border-radius:999px;padding:3px 10px;font-size:.8rem;font-weight:600}
+.tsq-card-big{font-size:2.4rem;font-weight:800;color:var(--brand,#2c5f2e);line-height:1.1;margin-top:8px}
+.tsq-card-sub{color:var(--muted,#7a7068);font-size:.85rem;margin-top:4px}
+.tsq-card-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:14px 0 6px}
+.tsq-card .tsq-card-q{all:unset;box-sizing:border-box;display:block;min-width:0;cursor:pointer;background:#f5f3ef;border:2px solid transparent;border-radius:10px;padding:10px 12px;text-align:left}
+.tsq-card .tsq-card-q.wide{grid-column:1/-1}
+.tsq-card .tsq-card-q:focus-visible{border-color:var(--brand,#2c5f2e)}
+.tsq-card .tsq-card-q[aria-expanded=true]{background:var(--brand-pale,#e8f5e9);border-color:var(--brand-mid,#3d7a40)}
+.tsq-card-q .k{display:block;font-size:.7rem;text-transform:uppercase;letter-spacing:.05em;color:var(--muted,#7a7068)}
+.tsq-card-q .v{display:block;font-weight:700;line-height:1.3;margin-top:2px}
+.tsq-card-q .ask{display:block;font-size:.78rem;color:var(--brand,#2c5f2e);margin-top:4px}
+.tsq-card-ans{grid-column:1/-1;background:#fff;border:1px solid var(--brand-mid,#3d7a40);border-radius:10px;padding:12px 14px}
+.tsq-card-ans p{margin:4px 0}.tsq-card-ans .src{font-size:.78rem;color:var(--muted,#7a7068)}
+.tsq-card-why{margin:10px 0 0;font-size:.95rem}
+</style>
+<script>
+(function(){
+  var g=document.currentScript.previousElementSibling.previousElementSibling.querySelector('.tsq-card-grid');
+  var big=g.parentNode.querySelector('[data-countdown]');
+  if(big){var d=Math.ceil((new Date(big.dataset.countdown+'T00:00:00Z')-Date.now())/864e5);big.textContent=Math.max(0,d)+' days';}
+  g.addEventListener('click',function(ev){
+    var b=ev.target.closest('.tsq-card-q');if(!b)return;
+    var wasOpen=b.getAttribute('aria-expanded')==='true';
+    g.querySelectorAll('.tsq-card-q').forEach(function(q){q.setAttribute('aria-expanded','false');var a=document.getElementById(q.getAttribute('aria-controls'));a.hidden=true;});
+    if(wasOpen)return;
+    var ans=document.getElementById(b.getAttribute('aria-controls'));
+    var qs=[].slice.call(g.querySelectorAll('.tsq-card-q'));var i=qs.indexOf(b);
+    // on 2-col layout, open answer below the row (after the right-hand partner)
+    var col=0,anchor=b;for(var j=0;j<=i;j++){var w=qs[j].classList.contains('wide');if(w){col=0;continue;}col=(col+1)%2;}
+    if(!b.classList.contains('wide')&&col===1&&qs[i+1]&&!qs[i+1].classList.contains('wide'))anchor=qs[i+1];
+    anchor.after(ans);ans.hidden=false;b.setAttribute('aria-expanded','true');
+  });
+})();
+</script>

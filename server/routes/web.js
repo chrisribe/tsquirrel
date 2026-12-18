@@ -6,6 +6,7 @@ const NewsDAO = require('../dao/NewsDAO');
 const { isStoryIndexable } = require('../services/SeoIndexPolicy');
 const crypto = require('node:crypto');
 const { rateLimit } = require('../middleware/rateLimiter');
+const { resolveStoryCard } = require('../lib/storyCard');
 
 function intEnv(name, fallback) {
   const raw = process.env[name];
@@ -561,15 +562,16 @@ router.get('/story/:slug', async (req, res, next) => {
         error: null,
       };
     }
+    const storyCard = resolveStoryCard(story.id, req.query);
     res.set('Cache-Control', 'private, no-store');
     res.render('layout-main', {
       template: 'story-page',
       pageTitle: `${story.title} | TSquirrel`,
       pageDescription: story.summary || story.title,
       pageUrl: `https://tsquirrel.com/story/${story.slug}`,
-      noIndex: !isStoryIndexable(story, { hasPublishedBrief: Boolean(brief) }),
+      noIndex: Boolean(storyCard?.preview) || !isStoryIndexable(story, { hasPublishedBrief: Boolean(brief) }),
       noFollow: false,
-      pageData: { story, articles, related, brief, researchRequest },
+      pageData: { story, articles, related, brief, researchRequest, storyCard: storyCard?.card || null },
     });
   } catch (error) { next(error); }
 });
