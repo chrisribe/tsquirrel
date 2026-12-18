@@ -1,0 +1,36 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>CE2 — The card is the Q&amp;A</title><link rel="stylesheet" href="base.css"><style>
+.status{display:inline-block;background:var(--accent-pale);color:#8a4210;border-radius:999px;padding:3px 10px;font-size:.8rem;font-weight:600}
+.big{font-size:2.6rem;font-weight:800;color:var(--brand);line-height:1}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:16px 0}
+.q{all:unset;box-sizing:border-box;cursor:pointer;background:var(--bg);border-radius:10px;padding:10px 12px;min-width:0;border:2px solid transparent}
+.q:focus-visible{border-color:var(--brand)}.q[aria-expanded=true]{background:var(--brand-pale);border-color:var(--brand-mid)}
+.q .k{display:block;font-size:.72rem;text-transform:uppercase;letter-spacing:.05em;color:var(--muted)}.q .v{display:block;font-weight:700}
+.q .ask{display:block;font-size:.78rem;color:var(--brand);margin-top:4px}
+.ans{grid-column:1/-1;background:#fff;border:1px solid var(--brand-mid);border-radius:10px;padding:12px 14px;margin-top:-4px}
+.ans h3{margin:0 0 4px;font-size:1rem}.ans p{margin:0 0 4px}
+.wide{grid-column:1/-1}.bar{height:8px;background:var(--border);border-radius:9px;overflow:hidden;margin:6px 0 2px}.bar i{display:block;height:100%;width:3%;background:var(--brand-mid)}
+</style></head><body><div class="mock-bar">Concept CE2 — the card is the Q&amp;A · real story #1828 · <a href="index.html">all concepts</a></div><main><article class="card">
+<span class="status">● Countdown · Ofcom drafting rules</span>
+<h1 style="margin-top:10px">UK under-16 social media ban</h1>
+<div class="big" id="cd">159 days</div><div class="meta">until it takes effect · 26 May 2027 · tap any box</div>
+<div class="grid" id="g">
+<button class="q" data-q="What's covered?" data-a="About 200 services with 1M+ UK users, including Instagram, TikTok, YouTube, Snapchat, Discord, Reddit and X. YouTube Kids is expected to be out of scope." data-s="BBC, Dec 8"><span class="k">Covers</span><span class="v">~200 platforms</span><span class="ask">What's covered? →</span></button>
+<button class="q" data-q="What if a platform ignores it?" data-a="Fines up to £18M or 10% of global revenue, whichever is higher. Ofcom can block the site in the UK. Parents and kids face no penalty." data-s="BBC"><span class="k">Max fine</span><span class="v">£18M or 10%</span><span class="ask">Who pays? →</span></button>
+<button class="q" data-q="How will they check age?" data-a="Four accepted methods: photo ID match, bank check, digital ID, or credit card. Ticking &quot;I'm 16&quot; or parental consent won't count. Platforms should use IP/GPS signals against VPNs." data-s="BBC, Dec 10"><span class="k">Age checks</span><span class="v">ID, bank, digital ID, card</span><span class="ask">How? →</span></button>
+<button class="q" data-q="What's next?" data-a="Apr 29: platforms with 1M+ UK users notify Ofcom · May 7: Ofcom publishes final list · May 26: ban starts." data-s="BBC"><span class="k">Next date</span><span class="v">Apr 29 · notify Ofcom</span><span class="ask">Full schedule →</span></button>
+<button class="q wide" data-q="Did it work in Australia?" data-a="Not much yet. Six months in, 81% of 10–15s still visit a banned site, down only 3 points. More kids now use TikTok than before. TikTok got the first fine: A$364,000 (£184k)." data-s="Telegraph, Reuters, Dec 9–10"><span class="k">Australia, 6 months in</span><div class="bar"><i></i></div><span class="v">usage down only 3 pts (still 81%)</span><span class="ask">Did it work? →</span></button>
+</div>
+<p><b>Why now:</b> Ofcom drafted the rules this week, the same week Australia's data showed its ban barely moved usage.</p>
+<div class="sources">Sources: <a href="https://www.bbc.co.uk/news/articles/c620521px5xzo">BBC</a> · <a href="https://www.bbc.co.uk/news/articles/c64gn0jqnp09o">BBC</a> · <a href="https://www.bbc.co.uk/news/articles/c84gnypv12qxo">BBC</a> · <a href="https://www.reuters.com/world/asia-pacific/australia-hits-tiktok-with-first-fine-over-social-media-ban-2026-12-09/">Reuters</a> · <a href="https://www.telegraph.co.uk/business/2026/12/10/more-children-using-tiktok-before-australia-social-ban/">Telegraph</a> · <a href="https://phys.org/news/2026-12-parents-teens-social-media.html">Phys.org</a></div>
+</article></main>
+<script>
+cd.textContent=Math.ceil((new Date('2027-05-26')-new Date())/864e5)+' days';
+const g=document.getElementById('g');
+g.addEventListener('click',ev=>{const b=ev.target.closest('.q');if(!b)return;
+ const open=b.getAttribute('aria-expanded')==='true';g.querySelectorAll('.ans').forEach(a=>a.remove());g.querySelectorAll('.q').forEach(q=>q.setAttribute('aria-expanded','false'));
+ if(open)return;b.setAttribute('aria-expanded','true');
+ const a=document.createElement('div');a.className='ans';a.innerHTML='<h3></h3><p></p><span class="src"></span>';
+ a.querySelector('h3').textContent=b.dataset.q;a.querySelector('p').textContent=b.dataset.a;a.querySelector('.src').textContent=b.dataset.s;
+ // insert after the row: if left column of a pair, after its sibling
+ const qs=[...g.querySelectorAll('.q')];const i=qs.indexOf(b);const after=(!b.classList.contains('wide')&&i%2===0&&qs[i+1]&&!qs[i+1].classList.contains('wide'))?qs[i+1]:b;after.after(a);});
+</script></body></html>
