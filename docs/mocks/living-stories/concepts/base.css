@@ -10,3 +10,8 @@ a{color:var(--brand)}.tag{display:inline-block;font-size:.7rem;font-weight:600;p
 .sources{margin-top:22px;font-size:.82rem;color:var(--muted)}
 details{border-top:1px solid var(--border);padding:10px 0}summary{cursor:pointer;color:var(--brand);font-weight:600}
 @media(min-width:600px){main{padding-top:28px}.card{padding:28px 32px}h1{font-size:1.9rem}}
+/* mobile overflow guard */
+html,body{overflow-x:clip;max-width:100%}
+main,.card,.cell,.grid>*{min-width:0}
+body{overflow-wrap:anywhere;-webkit-text-size-adjust:100%}
+img,table,pre{max-width:100%}
