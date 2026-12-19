@@ -54,7 +54,11 @@
   // ── Analytics: did readers explore the card? (GA4 via window.tsqTrack; no-op when tracking is off)
   var sec=g.parentNode, sid=Number(sec.dataset.storyId), nBoxes=g.querySelectorAll('.tsq-card-q').length;
   var t0=null, opens=0, seen={}, openIdx=null, openAt=0, maxDwell=0;
-  function send(name,p){try{if(typeof window.tsqTrack==='function')window.tsqTrack(name,Object.assign({story_id:sid,box_count:nBoxes},p||{}));}catch(_){}}
+  // analytics.js is deferred: queue events until window.tsqTrack exists (else early card_view is lost)
+  var q=[];
+  function flush(){if(typeof window.tsqTrack!=='function')return false;while(q.length){var e=q.shift();try{window.tsqTrack(e[0],e[1]);}catch(_){}}return true;}
+  function send(name,p){q.push([name,Object.assign({story_id:sid,box_count:nBoxes},p||{})]);flush();}
+  if(!flush()){document.addEventListener('DOMContentLoaded',flush);addEventListener('load',flush);}
   function closeCurrent(){if(openIdx===null)return;var d=Date.now()-openAt;if(d>maxDwell)maxDwell=d;send('story_card_close',{box_index:openIdx,dwell_ms:d});openIdx=null;}
   if('IntersectionObserver' in window){var io=new IntersectionObserver(function(es){es.forEach(function(e){if(e.isIntersecting&&t0===null){t0=Date.now();send('story_card_view',{has_countdown:sec.dataset.hasCountdown==='1'});io.disconnect();}});},{threshold:0.5});io.observe(sec);}
   var summarized=false;
