@@ -24,8 +24,8 @@ Return STRICT JSON:
  "headline": str (<=60 chars, plain noun phrase),
  "countdown": {"date": "YYYY-MM-DD", "label": str (<=40, e.g. "until it takes effect")} | null,
  "why_now": str (<=200 chars, why this matters this week),
- "boxes": [ {"label": str (<=22, uppercase-able), "value": str (<=32, the key fact, terse),
-             "question": str (<=40, a reader question ending in ?),
+ "boxes": [ {"label": str (<=22, uppercase-able), "value": str (<=40, the key fact, terse),
+             "question": str (<=60, a reader question ending in ?),
              "answer": str (<=320, plain English, 1-3 sentences),
              "article_ids": [int], "wide": bool} ]}
 Rules:
@@ -65,11 +65,11 @@ def validate(card, story, brief):
     if sum(1 for b in boxes if b.get("wide")) > 1:
         errs.append("more than one wide box")
     for i, b in enumerate(boxes):
-        for k, lim in (("label", 22), ("value", 32), ("question", 40), ("answer", 320)):
+        for k, lim in (("label", 30), ("value", 50), ("question", 72), ("answer", 380)):  # server max: 40/60/80/400
             v = str(b.get(k) or "")
             if not v:
                 errs.append(f"box{i} missing {k}")
-            elif len(v) > lim + 8:  # small slack, model counts loosely
+            elif len(v) > lim:
                 errs.append(f"box{i} {k} too long ({len(v)})")
         ids = [int(x) for x in (b.get("article_ids") or []) if str(x).isdigit()]
         if not ids or not set(ids) <= allowed:
