@@ -1,13 +1,14 @@
 #!/usr/bin/env python3
 """Generate a CE2 "story card" (tappable status card) from a story's published Deep Dive.
 
-Writes server/config/story-cards/<story_id>.json. No DB writes.
+Saves to Postgres via PUT /api/v1/stories/<id>/card (server re-validates).
 Grounding rules (reject, don't repair):
   - every box cites >=1 article_id that the Deep Dive facts cite
   - every number in a box value must appear in the Deep Dive text
   - countdown date must appear in the Deep Dive text and be in the future
 
-Usage: generate_story_card.py 1828 1720 [--dry-run]
+Usage: generate_story_card.py 1828 1720 [--dry-run] [--force]
+       generate_story_card.py --recent-days 7      # all published Deep Dives without a card
 """
 import argparse, json, re, sys
 from datetime import date, datetime, timezone
@@ -16,7 +17,6 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from common import BASE, OR_BASE, QG_MODEL, OR_HTTP_REFERER, OR_CLIENT_TITLE, api_req, get_tokens, append_ledger, utc_now  # noqa: E402
 
-OUT_DIR = Path(__file__).resolve().parents[2] / "server" / "config" / "story-cards"
 
 SYSTEM = """You turn a news story's evidence facts into a compact, tappable status card.
 Return STRICT JSON:
@@ -121,13 +121,55 @@ def call_model(ork, story, brief, feedback=None):
     return json.loads(txt[txt.find("{"): txt.rfind("}") + 1]), cost
 
 
+def has_card(tsq, sid):
+    status, _ = api_req("GET", f"{BASE}/api/v1/stories/{sid}/card", token=tsq, timeout=30)
+    return status == 200
+
+
+def recent_brief_story_ids(tsq, days):
+    """Published stories in the window that have a published Deep Dive."""
+    cutoff = datetime.now(timezone.utc).timestamp() - days * 86400
+    recent = []
+    for page in range(1, 20):
+        status, out = api_req("GET", f"{BASE}/api/v1/stories?status=published&sort=published_at&order=desc&per_page=100&page={page}", token=tsq, timeout=60)
+        if status != 200:
+            raise RuntimeError(f"list failed {status}")
+        rows = out.get("stories") or []
+        fresh = [s for s in rows if s.get("published_at") and datetime.fromisoformat(s["published_at"].replace("Z", "+00:00")).timestamp() >= cutoff]
+        recent += fresh
+        if len(fresh) < len(rows) or not rows:
+            break
+    ids = []
+    for s in recent:
+        b, brief = api_req("GET", f"{BASE}/api/v1/stories/{s['id']}/brief", token=tsq, timeout=30)
+        if b == 200 and (brief.get("brief") or {}).get("status") == "published":
+            ids.append(int(s["id"]))
+    return ids
+
+
+def save(tsq, sid, card, brief_revision):
+    body = {"card": {k: card.get(k) for k in ("status_label", "why_now", "countdown", "boxes")},
+            "brief_revision": brief_revision, "model": QG_MODEL}
+    status, out = api_req("PUT", f"{BASE}/api/v1/stories/{sid}/card", token=tsq, data=body, timeout=30)
+    if status != 200:
+        raise RuntimeError(f"save failed {status}: {out}")
+
+
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("story_ids", nargs="+", type=int)
+    ap.add_argument("story_ids", nargs="*", type=int)
+    ap.add_argument("--recent-days", type=int, default=0)
+    ap.add_argument("--force", action="store_true", help="regenerate even if a card exists")
     ap.add_argument("--dry-run", action="store_true")
     a = ap.parse_args()
     tsq, ork = get_tokens()
-    OUT_DIR.mkdir(parents=True, exist_ok=True)
+    ids = list(a.story_ids)
+    if a.recent_days:
+        ids += [i for i in recent_brief_story_ids(tsq, a.recent_days) if i not in ids]
+    if not a.force:
+        ids = [i for i in ids if not has_card(tsq, i)]
+    a.story_ids = ids
+    print(f"{len(ids)} stories to process")
     total, ok = 0.0, 0
     for sid in a.story_ids:
         try:
@@ -143,10 +185,10 @@ def main():
             if errs:
                 print(f"#{sid} REJECTED ${cost:.5f}: {errs}")
                 continue
-            card.update({"story_id": sid, "slug": story.get("slug"), "brief_revision": brief.get("revision"),
-                         "model": QG_MODEL, "generated_at": utc_now(), "sources": build_sources(brief)})
-            if not a.dry_run:
-                (OUT_DIR / f"{sid}.json").write_text(json.dumps(card, ensure_ascii=False, indent=2) + "\n")
+            if a.dry_run:
+                print(json.dumps(card, ensure_ascii=False, indent=2))
+            else:
+                save(tsq, sid, card, brief.get("revision"))
             ok += 1
             print(f"#{sid} OK ${cost:.5f} boxes={len(card['boxes'])} countdown={(card.get('countdown') or {}).get('date')} :: {story.get('title')[:60]}")
         except Exception as e:
