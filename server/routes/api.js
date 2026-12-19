@@ -5,6 +5,7 @@ const router = express.Router();
 const apiTokenAuth = require('../middleware/apiTokenAuthMiddleware');
 const apiIdempotency = require('../middleware/apiIdempotencyMiddleware');
 const apiStoryController = require('../controllers/ApiStoryController');
+const apiStoryCardController = require('../controllers/ApiStoryCardController');
 const apiDigestController = require('../controllers/ApiDigestController');
 
 router.use(apiTokenAuth);
@@ -30,6 +31,9 @@ router.patch('/stories/:id', apiStoryController.patch);
 router.delete('/stories/:id', apiStoryController.delete);
 router.get('/stories/:storyRef/research-context', apiStoryController.researchContext);
 router.get('/stories/:id/brief', apiStoryController.getBrief);
+router.get('/stories/:id/card', apiStoryCardController.get);
+router.put('/stories/:id/card', apiStoryCardController.put);
+router.delete('/stories/:id/card', apiStoryCardController.remove);
 router.put('/stories/:id/brief', apiStoryController.putBrief);
 router.post('/stories/:id/brief/publish', apiStoryController.publishBrief);
 router.post('/stories/:id/research-sources', apiStoryController.registerResearchSource);

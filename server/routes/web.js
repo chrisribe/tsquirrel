@@ -562,7 +562,7 @@ router.get('/story/:slug', async (req, res, next) => {
         error: null,
       };
     }
-    const storyCard = resolveStoryCard(story.id, req.query);
+    const storyCard = await resolveStoryCard(pool, story.id, req.query);
     res.set('Cache-Control', 'private, no-store');
     res.render('layout-main', {
       template: 'story-page',

@@ -524,6 +524,22 @@ const migrations = [
       `);
     }
   },
+  {
+    version: 28,
+    description: 'Story cards (tappable at-a-glance card per story)',
+    up: async (pool) => {
+      await pool.query(`
+        CREATE TABLE IF NOT EXISTS story_cards (
+          story_id       INTEGER PRIMARY KEY REFERENCES stories(id) ON DELETE CASCADE,
+          card           JSONB NOT NULL,
+          brief_revision INTEGER,
+          model          TEXT,
+          created_at     TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+          updated_at     TIMESTAMPTZ NOT NULL DEFAULT NOW()
+        )
+      `);
+    }
+  },
   // Future migrations go here
 ];
 
